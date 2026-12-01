@@ -1,22 +1,28 @@
 import Foundation
 import GuestConsole
+import PrivateInterfaces
 import VMHelperCore
 import Virtualization
 
-/// Boots the machine and waits until it stops, fails, or the run-time limit passes. Only `--start` comes here.
+/// Boots the machine and waits until it stops, fails, receives a save/stop signal, or hits an optional time limit.
 @MainActor
 struct MachineRun {
     let descriptor: HelperDescriptor
     let emitter: Emitter
-    let runSeconds: Int
+    /// Positive seconds to auto-stop after, or `nil` for an indefinite daemon run (e.g. a CI runner guest).
+    let runSeconds: Int?
     /// Read command lines from standard input while the machine runs (`--commands`).
     var takesCommands = false
+    /// Restore from `macPlatform.savedState` when the file exists instead of cold-booting.
+    var restoreSavedState = false
 
     /// How a run ended.
     enum Outcome: Sendable {
         case guestStopped
         case failed(String)
         case timeLimit
+        case saveAndStop
+        case stopRequested
     }
 
     func run() async throws {
@@ -45,7 +51,6 @@ struct MachineRun {
         await network?.stop()
     }
 
-    /// Applies the command lines the launcher writes to standard input until the machine ends.
     private func readCommands(for network: FilteredNetwork?) -> Task<Void, Never> {
         Task { @MainActor in
             for await line in StandardInputCommands.stream() {
@@ -83,28 +88,144 @@ struct MachineRun {
         await console.waitUntilFinished()
     }
 
+    private func startVsockForwarders(for machine: VZVirtualMachine) -> [PortForwarder] {
+        guard let forwards = descriptor.macPlatform?.vsockForwards, !forwards.isEmpty,
+            machine.socketDevices.first is VZVirtioSocketDevice
+        else { return [] }
+        let box = MachineBox(machine)
+        var started: [PortForwarder] = []
+        for forward in forwards {
+            do {
+                let dir = URL(filePath: forward.socket).deletingLastPathComponent().path
+                try ConsoleBridge.makePrivateDirectory(at: dir)
+                let port = forward.port
+                let forwarder = try PortForwarder(socketPath: forward.socket) {
+                    await Self.openVsock(box: box, port: port)
+                }
+                forwarder.start()
+                started.append(forwarder)
+            } catch {
+                emitter.emit(.error, message: "vsock forward port \(forward.port) failed: \(error)")
+            }
+        }
+        return started
+    }
+
+    @MainActor
+    private static func openVsock(box: MachineBox, port: UInt32) async -> PortForwarder.Channel? {
+        guard let machine = box.machine, let device = machine.socketDevices.first as? VZVirtioSocketDevice else { return nil }
+        return await withCheckedContinuation { continuation in
+            device.connect(toPort: port) { result in
+                switch result {
+                case .success(let connection):
+                    let duplicate = dup(connection.fileDescriptor)
+                    guard duplicate >= 0 else {
+                        connection.close()
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    let keeper = ConnectionKeeper(connection)
+                    continuation.resume(returning: PortForwarder.Channel(descriptor: duplicate) { keeper.release() })
+                case .failure:
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+    }
+
+    private func buildStartOptions() throws -> VZMacOSVirtualMachineStartOptions? {
+        guard descriptor.boot.kind == .macOS, let prov = descriptor.macPlatform?.provisioning else { return nil }
+        let options = VZMacOSVirtualMachineStartOptions()
+        if #available(macOS 27.0, *) {
+            let password = try String(contentsOfFile: prov.passwordFile, encoding: .utf8)
+                .trimmingCharacters(in: .newlines)
+            let guestProv = VZMacGuestProvisioningOptions()
+            guestProv.fullName = prov.fullName
+            guestProv.username = prov.username
+            guestProv.password = password
+            guestProv.logsInAutomatically = prov.logsInAutomatically
+            guestProv.enablesRemoteLogin = prov.enablesRemoteLogin
+            try options.setGuestProvisioning(guestProv)
+        }
+        return options
+    }
+
+    private func installSignalSources(delegate: Delegate) -> [any DispatchSourceSignal] {
+        // DispatchSourceSignal requires a DispatchQueue; use main queue to stay serialized with VZVirtualMachine.
+        signal(SIGUSR1, SIG_IGN)
+        signal(SIGTERM, SIG_IGN)
+        signal(SIGINT, SIG_IGN)
+        let usr1 = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+        usr1.setEventHandler { delegate.finish(.saveAndStop) }
+        usr1.resume()
+        let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        term.setEventHandler { delegate.finish(.stopRequested) }
+        term.resume()
+        let intr = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+        intr.setEventHandler { delegate.finish(.stopRequested) }
+        intr.resume()
+        return [usr1, term, intr]
+    }
+
     private func runMachine(_ built: MachineConfiguration.Built) async throws {
         let machine = VZVirtualMachine(configuration: built.configuration)
         let delegate = Delegate()
         machine.delegate = delegate
 
+        let signals = installSignalSources(delegate: delegate)
+        defer { signals.forEach { $0.cancel() } }
+
         emitter.emit(.booting)
         do {
-            try await machine.start()
+            if restoreSavedState, let path = descriptor.macPlatform?.savedState, FileManager.default.fileExists(atPath: path) {
+                try await machine.restoreMachineStateFrom(url: URL(filePath: path))
+                try await machine.resume()
+            } else if let options = try buildStartOptions() {
+                try await machine.start(options: options)
+            } else {
+                try await machine.start()
+            }
         } catch {
             throw HelperFailure.virtualMachine("the machine failed to start: \(error.localizedDescription)")
         }
+
+        let forwarders = startVsockForwarders(for: machine)
+        defer { forwarders.forEach { $0.stop() } }
         emitter.emit(.running)
 
-        let limit = Task { @MainActor in
-            try await Task.sleep(for: .seconds(runSeconds))
-            delegate.finish(.timeLimit)
+        let limit: Task<Void, any Error>? = runSeconds.map { seconds in
+            Task { @MainActor in
+                try await Task.sleep(for: .seconds(seconds))
+                delegate.finish(.timeLimit)
+            }
         }
-        defer { limit.cancel() }
+        defer { limit?.cancel() }
 
         switch await delegate.firstOutcome() {
         case .guestStopped:
             emitter.emit(.stopped, message: "guest")
+        case .saveAndStop:
+            guard let path = descriptor.macPlatform?.savedState else {
+                try await machine.stop()
+                emitter.emit(.stopped, message: "no savedState path")
+                return
+            }
+            try await machine.pause()
+            let compressed = try await SnapshotAndMemorySPI.saveState(of: machine, to: URL(filePath: path))
+            emitter.emit(.stopped, message: compressed ? "saved compressed" : "saved")
+        case .stopRequested:
+            if (try? machine.requestStop()) == nil {
+                try? await machine.stop()
+            } else {
+                // Allow up to 15 s for graceful guest shutdown before forcing stop.
+                let force = Task { @MainActor in
+                    try await Task.sleep(for: .seconds(15))
+                    try? await machine.stop()
+                }
+                _ = await delegate.firstOutcome()
+                force.cancel()
+            }
+            emitter.emit(.stopped, message: "signal")
         case .timeLimit:
             do {
                 try await machine.stop()
@@ -117,7 +238,22 @@ struct MachineRun {
         }
     }
 
-    /// Turns the framework's delegate callbacks (and the time limit) into one awaited outcome.
+    private final class MachineBox: @unchecked Sendable {
+        // SAFETY: Weak reference read exclusively on `@MainActor` inside `openVsock`.
+        weak var machine: VZVirtualMachine?
+        init(_ machine: VZVirtualMachine) { self.machine = machine }
+    }
+
+    private final class ConnectionKeeper: @unchecked Sendable {
+        // SAFETY: Written once at init and released once from PortForwarder's completion callback.
+        private var connection: VZVirtioSocketConnection?
+        init(_ connection: VZVirtioSocketConnection) { self.connection = connection }
+        func release() {
+            connection?.close()
+            connection = nil
+        }
+    }
+
     final class Delegate: NSObject, VZVirtualMachineDelegate, Sendable {
         private let stream: AsyncStream<Outcome>
         private let continuation: AsyncStream<Outcome>.Continuation
@@ -132,14 +268,8 @@ struct MachineRun {
             return .failed("the outcome stream ended without a result")
         }
 
-        func finish(_ outcome: Outcome) {
-            continuation.yield(outcome)
-        }
-
-        func guestDidStop(_ virtualMachine: VZVirtualMachine) {
-            continuation.yield(.guestStopped)
-        }
-
+        func finish(_ outcome: Outcome) { continuation.yield(outcome) }
+        func guestDidStop(_ virtualMachine: VZVirtualMachine) { continuation.yield(.guestStopped) }
         func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: any Error) {
             continuation.yield(.failed(error.localizedDescription))
         }

@@ -2,12 +2,16 @@
 package enum PrivateCapabilityID: String, CaseIterable, Sendable {
     case performanceMonitoringEmulation
     case fineGrainedTrapsEmulation
+    case memoryOvercommitment
+    case compressedStateSave
 
     /// What the exposure summary, the help and a start error call it.
     package var title: String {
         switch self {
         case .performanceMonitoringEmulation: "performance-monitoring emulation"
         case .fineGrainedTrapsEmulation: "fine-grained trap emulation"
+        case .memoryOvercommitment: "memory overcommitment"
+        case .compressedStateSave: "compressed state save"
         }
     }
 }

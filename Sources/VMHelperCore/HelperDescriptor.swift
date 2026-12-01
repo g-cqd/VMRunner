@@ -25,6 +25,8 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
     public var networkPolicy: String?
     /// `filtered` only: what the guest sees when the policy denies a TCP connection.
     public var denyAction: DenyAction
+    /// `macOS` boot only: platform artifacts, VirtioFS shares, vsock forwards, snapshot state, and provisioning.
+    public var macPlatform: HelperMacPlatform?
 
     public enum DenyAction: String, Codable, Sendable {
         /// The connection is refused at once.
@@ -52,6 +54,8 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
             case efi
             /// The framework loads `kernel` (and `initrd`) directly.
             case kernel
+            /// Apple Silicon macOS boot loader (`VZMacOSBootLoader`); requires `macPlatform`.
+            case macOS
         }
 
         public var kind: Kind
@@ -103,7 +107,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
     public init(
         version: Int = Self.currentVersion, name: String, cpuCount: Int = 2, memoryMiB: Int = 1024, boot: Boot, disks: [Disk] = [],
         installerISO: String? = nil, network: Network = .none, console: Console? = nil, networkPolicy: String? = nil,
-        denyAction: DenyAction = .reset
+        denyAction: DenyAction = .reset, macPlatform: HelperMacPlatform? = nil
     ) {
         self.version = version
         self.name = name
@@ -116,6 +120,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         self.console = console
         self.networkPolicy = networkPolicy
         self.denyAction = denyAction
+        self.macPlatform = macPlatform
     }
 
     /// `version`, `name` and `boot` are required; everything else has the default the memberwise initializer has.
@@ -132,6 +137,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         console = try container.decodeIfPresent(Console.self, forKey: .console)
         networkPolicy = try container.decodeIfPresent(String.self, forKey: .networkPolicy)
         denyAction = try container.decodeIfPresent(DenyAction.self, forKey: .denyAction) ?? .reset
+        macPlatform = try container.decodeIfPresent(HelperMacPlatform.self, forKey: .macPlatform)
     }
 
     // MARK: Reading
@@ -164,14 +170,20 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         switch boot.kind {
         case .efi:
             guard boot.variableStore != nil else { throw HelperFailure.invalidDescriptor("an efi boot needs a variableStore") }
-            guard boot.kernel == nil, boot.initrd == nil, boot.commandLine == nil else {
-                throw HelperFailure.invalidDescriptor("kernel, initrd and commandLine belong to a kernel boot, not an efi boot")
+            guard boot.kernel == nil, boot.initrd == nil, boot.commandLine == nil, macPlatform == nil else {
+                throw HelperFailure.invalidDescriptor("kernel, initrd, commandLine and macPlatform do not belong to an efi boot")
             }
         case .kernel:
             guard boot.kernel != nil else { throw HelperFailure.invalidDescriptor("a kernel boot needs a kernel") }
-            guard boot.variableStore == nil else {
-                throw HelperFailure.invalidDescriptor("variableStore belongs to an efi boot, not a kernel boot")
+            guard boot.variableStore == nil, macPlatform == nil else {
+                throw HelperFailure.invalidDescriptor("variableStore and macPlatform do not belong to a kernel boot")
             }
+        case .macOS:
+            guard let macPlatform else { throw HelperFailure.invalidDescriptor("a macOS boot needs macPlatform") }
+            guard boot.variableStore == nil, boot.kernel == nil, boot.initrd == nil, boot.commandLine == nil else {
+                throw HelperFailure.invalidDescriptor("variableStore, kernel, initrd and commandLine do not belong to a macOS boot")
+            }
+            try macPlatform.validate()
         }
         // A kernel boot with an initial ramdisk can run from memory alone (a netboot image does).
         let runsFromMemory = boot.kind == .kernel && boot.initrd != nil
@@ -196,16 +208,19 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
 
     // MARK: Paths
 
-    /// Files the helper only reads: the ISO, the kernel and the initial ramdisk, the network policy, and read-only disks.
+    /// Files the helper only reads: the ISO, the kernel and the initial ramdisk, the network policy, read-only disks, and macOS read-only platform files.
     public var readPaths: [String] {
         var paths = disks.filter(\.readOnly).map(\.path)
         paths += [installerISO, boot.kernel, boot.initrd, networkPolicy].compactMap(\.self)
+        if let macPlatform { paths += macPlatform.readPaths }
         return Self.unique(paths)
     }
 
-    /// Files the helper reads and writes: disks that are not read-only, and the EFI variable store.
+    /// Files the helper reads and writes: writable disks, EFI variable store, and macOS writable platform files.
     public var readWritePaths: [String] {
-        Self.unique(disks.filter { !$0.readOnly }.map(\.path) + [boot.variableStore].compactMap(\.self))
+        var paths = disks.filter { !$0.readOnly }.map(\.path) + [boot.variableStore].compactMap(\.self)
+        if let macPlatform { paths += macPlatform.readWritePaths }
+        return Self.unique(paths)
     }
 
     private static func unique(_ paths: [String]) -> [String] {
@@ -235,6 +250,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         copy.networkPolicy = try networkPolicy.map(resolve)
         copy.disks = try disks.map { Disk(path: try resolve($0.path), readOnly: $0.readOnly) }
         copy.console = try console.map { Console(socket: try resolve($0.socket)) }
+        copy.macPlatform = try macPlatform.map { try $0.canonicalized(using: resolve) }
         // Resolving can lengthen a path (`/tmp` is `/private/tmp`), so the limits are checked on the result.
         try copy.validate()
         return copy

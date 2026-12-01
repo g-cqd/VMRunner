@@ -2,42 +2,59 @@ import Foundation
 import VMHelperCore
 import Virtualization
 
-/// The headless helper of the sandbox helper: boots one Linux guest from a JSON descriptor and reports over standard output.
+/// The headless helper of VMRunner: boots one Linux or macOS guest from a JSON descriptor, restores macOS IPSWs,
+/// clones APFS CoW bundles, and reports structured JSON events over standard output.
 ///
-///     VMHelper --dry-run [--descriptor PATH|-]            build and validate the configuration, start nothing
-///     VMHelper --probe   [--descriptor PATH|-]            try the operations a helper needs, inside the sandbox it runs in
-///     VMHelper --start   [--descriptor PATH|-] [--run-seconds N] [--commands]   boot the machine (the owner's run)
-///
-/// With `--commands` the helper reads command lines from standard input while the machine runs (`HelperCommand`: a new network
-/// policy, the counters); the descriptor then needs a path. The descriptor comes from `PATH`, or from standard input when the
-/// path is `-` or absent. Standard output carries one JSON
-/// event per line (`HelperEvent`); the guest's serial console goes to standard error, unless the descriptor names a console
-/// socket, in which case it is served there. The exit status is the `sysexits.h` value of `HelperFailure`, or 0.
+///     VMHelper --dry-run [--descriptor PATH|-]
+///     VMHelper --probe   [--descriptor PATH|-]
+///     VMHelper --start   [--descriptor PATH|-] [--run-seconds N] [--no-time-limit] [--restore] [--commands]
+///     VMHelper --install-macos --ipsw PATH --bundle DIR [--cpus N] [--memory-mib N] [--disk-gib N]
+///     VMHelper --clone   --from DIR --to DIR
 @main
 struct VMHelper {
     enum Mode: String {
         case dryRun = "--dry-run"
         case probe = "--probe"
         case start = "--start"
+        case installMacOS = "--install-macos"
+        case clone = "--clone"
     }
 
     struct Arguments {
         var mode: Mode
         var descriptorPath: String?
-        var runSeconds: Int
+        var runSeconds: Int?
         var takesCommands: Bool
+        var restoreSavedState: Bool
+        var ipswPath: String?
+        var bundlePath: String?
+        var fromPath: String?
+        var toPath: String?
+        var cpuCount: Int
+        var memoryMiB: Int
+        var diskGiB: Int
 
         static let defaultRunSeconds = 30
 
         init(_ arguments: [String]) throws {
             var mode: Mode?
             var path: String?
-            var seconds = Self.defaultRunSeconds
+            var seconds: Int? = Self.defaultRunSeconds
+            var noTimeLimit = false
             var commands = false
+            var restore = false
+            var ipsw: String?
+            var bundle: String?
+            var from: String?
+            var to: String?
+            var cpus = 6
+            var memMiB = 10_240
+            var diskGiB = 64
+
             var rest = arguments.makeIterator()
             while let argument = rest.next() {
                 if let requested = Mode(rawValue: argument) {
-                    guard mode == nil else { throw HelperFailure.usage("give exactly one of --dry-run, --probe and --start") }
+                    guard mode == nil else { throw HelperFailure.usage("give exactly one mode flag") }
                     mode = requested
                 } else if argument == "--descriptor" {
                     guard let value = rest.next() else { throw HelperFailure.usage("--descriptor needs a path, or - for standard input") }
@@ -47,20 +64,59 @@ struct VMHelper {
                         throw HelperFailure.usage("--run-seconds needs a positive number")
                     }
                     seconds = parsed
+                } else if argument == "--no-time-limit" {
+                    noTimeLimit = true
                 } else if argument == "--commands" {
                     commands = true
+                } else if argument == "--restore" {
+                    restore = true
+                } else if argument == "--ipsw" {
+                    guard let value = rest.next() else { throw HelperFailure.usage("--ipsw needs a path") }
+                    ipsw = value
+                } else if argument == "--bundle" {
+                    guard let value = rest.next() else { throw HelperFailure.usage("--bundle needs a directory path") }
+                    bundle = value
+                } else if argument == "--from" {
+                    guard let value = rest.next() else { throw HelperFailure.usage("--from needs a directory path") }
+                    from = value
+                } else if argument == "--to" {
+                    guard let value = rest.next() else { throw HelperFailure.usage("--to needs a directory path") }
+                    to = value
+                } else if argument == "--cpus" {
+                    guard let value = rest.next(), let parsed = Int(value), parsed > 0 else {
+                        throw HelperFailure.usage("--cpus needs a positive integer")
+                    }
+                    cpus = parsed
+                } else if argument == "--memory-mib" {
+                    guard let value = rest.next(), let parsed = Int(value), parsed >= 1024 else {
+                        throw HelperFailure.usage("--memory-mib needs at least 1024")
+                    }
+                    memMiB = parsed
+                } else if argument == "--disk-gib" {
+                    guard let value = rest.next(), let parsed = Int(value), parsed >= 16 else {
+                        throw HelperFailure.usage("--disk-gib needs at least 16")
+                    }
+                    diskGiB = parsed
                 } else {
                     throw HelperFailure.usage("unknown argument \(argument)")
                 }
             }
-            guard let mode else { throw HelperFailure.usage("give one of --dry-run, --probe and --start") }
+            guard let mode else { throw HelperFailure.usage("give one mode: --dry-run, --probe, --start, --install-macos, or --clone") }
             guard !commands || (mode == .start && path != nil) else {
                 throw HelperFailure.usage("--commands goes with --start and a --descriptor path: standard input carries the commands")
             }
             self.mode = mode
             descriptorPath = path
-            runSeconds = seconds
+            runSeconds = noTimeLimit ? nil : seconds
             takesCommands = commands
+            restoreSavedState = restore
+            ipswPath = ipsw
+            bundlePath = bundle
+            fromPath = from
+            toPath = to
+            cpuCount = cpus
+            memoryMiB = memMiB
+            self.diskGiB = diskGiB
         }
     }
 
@@ -82,17 +138,32 @@ struct VMHelper {
 
     @MainActor
     private static func run(_ arguments: Arguments, _ emitter: Emitter) async throws -> Int32 {
-        let descriptor = try readDescriptor(at: arguments.descriptorPath).canonicalized()
         switch arguments.mode {
+        case .installMacOS:
+            guard let ipsw = arguments.ipswPath, let bundle = arguments.bundlePath else {
+                throw HelperFailure.usage("--install-macos requires --ipsw and --bundle")
+            }
+            try await MacOSInstaller.install(
+                ipswPath: ipsw, bundlePath: bundle, cpuCount: arguments.cpuCount,
+                memoryMiB: arguments.memoryMiB, diskGiB: arguments.diskGiB, emitter: emitter)
+        case .clone:
+            guard let from = arguments.fromPath, let to = arguments.toPath else {
+                throw HelperFailure.usage("--clone requires --from and --to")
+            }
+            try MacOSInstaller.clone(from: from, to: to, emitter: emitter)
         case .probe:
+            let descriptor = try readDescriptor(at: arguments.descriptorPath).canonicalized()
             Probe(descriptor: descriptor, emitter: emitter).run()
         case .dryRun:
-            // Builds and validates; the machine object is never created, so nothing starts.
+            let descriptor = try readDescriptor(at: arguments.descriptorPath).canonicalized()
             let built = try MachineConfiguration.build(descriptor, creatingVariableStore: false)
             built.release()
             emitter.emit(.validated)
         case .start:
-            var run = MachineRun(descriptor: descriptor, emitter: emitter, runSeconds: arguments.runSeconds)
+            let descriptor = try readDescriptor(at: arguments.descriptorPath).canonicalized()
+            var run = MachineRun(
+                descriptor: descriptor, emitter: emitter, runSeconds: arguments.runSeconds,
+                takesCommands: arguments.takesCommands, restoreSavedState: arguments.restoreSavedState)
             run.takesCommands = arguments.takesCommands
             try await run.run()
         }

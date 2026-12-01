@@ -114,6 +114,8 @@ package struct CapabilityRegistry: Sendable {
         self.entries = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// Generic-platform Boolean capabilities; the framebuffer boot pair has its own narrower execution scope (ADR-0060).
-    package static let standard = Self(entries: [PMUEmulation.entry, WindowsBootEmulation.traps])
+    /// Generic-platform and memory capabilities; the framebuffer boot pair has its own narrower execution scope (ADR-0060).
+    package static let standard = Self(entries: [
+        PMUEmulation.entry, WindowsBootEmulation.traps, SnapshotAndMemorySPI.memoryOvercommitmentEntry,
+    ])
 }

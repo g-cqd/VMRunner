@@ -169,7 +169,9 @@ struct ModuleBoundaryTests {
         for name in names where try Self.dependencies(of: name, in: manifest).targets.contains("PrivateInterfaces") {
             linkers.insert(name)
         }
-        #expect(linkers == ["VMRunner", "VMRunnerTests", "PrivateInterfacesTests"], "PrivateInterfaces is linked by \(linkers.sorted())")
+        #expect(
+            linkers == ["VMRunner", "VMRunnerTests", "VMHelper", "PrivateInterfacesTests"],
+            "PrivateInterfaces is linked by \(linkers.sorted())")
     }
 
     /// The runtime's lookup functions, which find a method by the name of its class and selector, are used in the capability

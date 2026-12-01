@@ -2,6 +2,7 @@ import Foundation
 import GuestConsole
 import NetPolicy
 import NetStack
+import PrivateInterfaces
 import VMHelperCore
 import Virtualization
 
@@ -36,23 +37,37 @@ enum MachineConfiguration {
         let memory = UInt64(max(descriptor.memoryMiB, 1)) << 20
         configuration.memorySize = min(
             max(memory, VZVirtualMachineConfiguration.minimumAllowedMemorySize), VZVirtualMachineConfiguration.maximumAllowedMemorySize)
-        configuration.platform = VZGenericPlatformConfiguration()
+        configuration.platform = try platform(descriptor)
         configuration.bootLoader = try bootLoader(descriptor, creatingVariableStore: creatingVariableStore)
         configuration.storageDevices = try storage(descriptor)
         configuration.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
-        let console = try console(descriptor)
-        configuration.serialPorts = [console.port]
+        if descriptor.boot.kind == .macOS {
+            let graphics = VZMacGraphicsDeviceConfiguration()
+            graphics.displays = [VZMacGraphicsDisplayConfiguration(widthInPixels: 1024, heightInPixels: 768, pixelsPerInch: 72)]
+            configuration.graphicsDevices = [graphics]
+            configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
+            configuration.memoryBalloonDevices = [VZVirtioTraditionalMemoryBalloonDeviceConfiguration()]
+            configuration.directorySharingDevices = try shares(descriptor)
+            if descriptor.macPlatform?.allowMemoryOvercommitment == true {
+                _ = SnapshotAndMemorySPI.enableMemoryOvercommitment(on: configuration)
+            }
+        }
+        let console: (port: VZSerialPortConfiguration, hostDescriptor: Int32?)? =
+            descriptor.boot.kind == .macOS && descriptor.console == nil
+            ? nil
+            : try self.console(descriptor)
+        if let console { configuration.serialPorts = [console.port] }
         let network: Network
         do {
             network = try self.network(descriptor)
         } catch {
-            if let host = console.hostDescriptor { close(host) }
+            if let host = console?.hostDescriptor { close(host) }
             throw error
         }
         configuration.networkDevices = network.devices
 
         let built = Built(
-            configuration: configuration, hostDescriptor: network.hostDescriptor, consoleDescriptor: console.hostDescriptor,
+            configuration: configuration, hostDescriptor: network.hostDescriptor, consoleDescriptor: console?.hostDescriptor,
             networkStack: network.stack)
         do {
             try configuration.validate()
@@ -69,8 +84,44 @@ enum MachineConfiguration {
         }
     }
 
+    private static func platform(_ descriptor: HelperDescriptor) throws -> VZPlatformConfiguration {
+        guard descriptor.boot.kind == .macOS else { return VZGenericPlatformConfiguration() }
+        guard let mac = descriptor.macPlatform else {
+            throw HelperFailure.invalidDescriptor("a macOS boot needs macPlatform")
+        }
+        try requireFile(mac.hardwareModel)
+        try requireFile(mac.machineIdentifier)
+        try requireFile(mac.auxiliaryStorage)
+        let hwData = try Data(contentsOf: URL(filePath: mac.hardwareModel))
+        guard let hwModel = VZMacHardwareModel(dataRepresentation: hwData), hwModel.isSupported else {
+            throw HelperFailure.configurationRejected("hardwareModel is unsupported on this host")
+        }
+        let idData = try Data(contentsOf: URL(filePath: mac.machineIdentifier))
+        guard let machineID = VZMacMachineIdentifier(dataRepresentation: idData) else {
+            throw HelperFailure.configurationRejected("machineIdentifier is unreadable")
+        }
+        let platform = VZMacPlatformConfiguration()
+        platform.hardwareModel = hwModel
+        platform.machineIdentifier = machineID
+        platform.auxiliaryStorage = VZMacAuxiliaryStorage(contentsOf: URL(filePath: mac.auxiliaryStorage))
+        return platform
+    }
+
+    private static func shares(_ descriptor: HelperDescriptor) throws -> [VZDirectorySharingDeviceConfiguration] {
+        guard let mac = descriptor.macPlatform else { return [] }
+        return try mac.shares.map { share in
+            try requireFile(share.path)
+            let directory = VZSharedDirectory(url: URL(filePath: share.path), readOnly: share.readOnly)
+            let device = VZVirtioFileSystemDeviceConfiguration(tag: share.tag)
+            device.share = VZSingleDirectoryShare(directory: directory)
+            return device
+        }
+    }
+
     private static func bootLoader(_ descriptor: HelperDescriptor, creatingVariableStore: Bool) throws -> VZBootLoader {
         switch descriptor.boot.kind {
+        case .macOS:
+            return VZMacOSBootLoader()
         case .efi:
             guard let path = descriptor.boot.variableStore else {
                 throw HelperFailure.invalidDescriptor("an efi boot needs a variableStore")
@@ -162,6 +213,9 @@ enum MachineConfiguration {
             return Network()
         case .nat:
             let device = VZVirtioNetworkDeviceConfiguration()
+            if let rawMAC = descriptor.macPlatform?.macAddress, let parsed = VZMACAddress(string: rawMAC) {
+                device.macAddress = parsed
+            }
             device.attachment = VZNATNetworkDeviceAttachment()
             return Network(devices: [device])
         case .fileHandle:
