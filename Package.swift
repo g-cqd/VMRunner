@@ -112,8 +112,9 @@ let package = Package(
             name: "GuestSeedTests", dependencies: ["GuestSeed"], path: "Tests/GuestSeedTests", swiftSettings: hardening),
 
         // The local control service's protocol (roadmap 0005, ADR-0056): JSON-RPC framing, capability tokens and their checks,
-        // and the connection, listener and client over a private local socket. It links GuestConsole for the socket calls,
-        // so the private-socket rules have one implementation, and the system frameworks.
+        // and the connection, listener and client over a private local socket; and the signed host-guest agent protocol over
+        // vsock (HMAC-SHA256 frames, V4 / V7), whose CryptoKit keeps it out of GuestConsole. It links GuestConsole for the
+        // socket calls, so the private-socket rules have one implementation, and the system frameworks.
         .target(name: "ControlProtocol", dependencies: ["GuestConsole"], path: "Sources/ControlProtocol", swiftSettings: hardening),
         .testTarget(
             name: "ControlProtocolTests", dependencies: ["ControlProtocol", "GuestConsole", "TestKit"],

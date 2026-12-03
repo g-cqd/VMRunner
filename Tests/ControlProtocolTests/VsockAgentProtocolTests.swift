@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import GuestConsole
+@testable import ControlProtocol
 
 /// Signed vsock guest-agent protocol & evidence bundle (V4 / V7): verifies HMAC authentication, replay rejection,
 /// path-traversal refusal in guest-returned unified diffs, and deterministic evidence JSON encoding.
