@@ -3,7 +3,7 @@ import Testing
 
 @testable import VMRunner
 
-/// A provisioning spec is a channel from the Mac into the guest: the Isolated and Hardened profiles remove it, it is part of
+/// A provisioning spec is a channel from the Mac into the guest: the Isolated, Hardened and Agent profiles remove it, it is part of
 /// the posture, and the exposure summary lists it while it is in use.
 struct ProvisioningPostureTests {
     private func machine(_ guest: GuestOS = .linux) -> VMConfig {
@@ -15,7 +15,7 @@ struct ProvisioningPostureTests {
     @Test(arguments: SecurityProfile.allCases, GuestOS.allCases)
     func eachProfileKeepsOrRemovesTheSpecAsItsDefinitionSays(profile: SecurityProfile, guest: GuestOS) {
         let applied = machine(guest).applying(profile)
-        let removed = profile == .isolated || profile == .hardened
+        let removed = profile == .isolated || profile == .hardened || profile == .agent
         #expect(applied.provisioningSpecPath.isEmpty == removed, "\(profile) \(guest)")
         #expect(applied.detectedProfile == profile, "a spec that is kept must not hide the profile it was applied with")
     }

@@ -29,7 +29,7 @@ struct AgentAccessTests {
     @Test(arguments: SecurityProfile.allCases, GuestOS.allCases)
     func eachProfileSetsAccessAsItsDefinitionSays(profile: SecurityProfile, guest: GuestOS) {
         let applied = machine(guest).applying(profile)
-        let forcedOff = profile == .isolated || profile == .hardened
+        let forcedOff = profile == .isolated || profile == .hardened || profile == .agent
         #expect(applied.agentAccess == !forcedOff, "\(profile) \(guest)")
         #expect(applied.detectedProfile == profile, "access that is on must not hide the profile it was applied with")
     }

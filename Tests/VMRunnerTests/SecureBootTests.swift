@@ -19,7 +19,7 @@ struct SecureBootPostureTests {
                 let config = Self.machine(guest, imageSupports: imageSupports)
                 let applied = config.applying(profile, hostSupportsSecureBoot: hostSupports)
 
-                let closed = profile == .isolated || profile == .hardened
+                let closed = profile == .isolated || profile == .hardened || profile == .agent
                 let expected = closed && guest == .linux && imageSupports && hostSupports
                 #expect(applied.secureBoot == expected, "\(guest) \(profile) image \(imageSupports) host \(hostSupports)")
                 #expect(applied.posture.secureBoot == expected)

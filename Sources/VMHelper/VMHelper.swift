@@ -37,9 +37,36 @@ struct VMHelper {
         static let defaultRunSeconds = 30
 
         init(_ arguments: [String]) throws {
+            var parsed = Parsed()
+            var rest = arguments.makeIterator()
+            while let argument = rest.next() {
+                try parsed.take(argument, from: &rest)
+            }
+            guard let mode = parsed.mode else {
+                throw HelperFailure.usage("give one mode: --dry-run, --probe, --start, --install-macos, or --clone")
+            }
+            guard !parsed.commands || (mode == .start && parsed.descriptor != nil) else {
+                throw HelperFailure.usage("--commands goes with --start and a --descriptor path: standard input carries the commands")
+            }
+            self.mode = mode
+            descriptorPath = parsed.descriptor
+            runSeconds = parsed.noTimeLimit ? nil : parsed.runSeconds
+            takesCommands = parsed.commands
+            restoreSavedState = parsed.restore
+            ipswPath = parsed.ipsw
+            bundlePath = parsed.bundle
+            fromPath = parsed.from
+            toPath = parsed.to
+            cpuCount = parsed.cpus
+            memoryMiB = parsed.memoryMiB
+            diskGiB = parsed.diskGiB
+        }
+
+        /// The flags as they are read, each kind of option by a table: a switch, a path, a number with a floor.
+        private struct Parsed {
             var mode: Mode?
-            var path: String?
-            var seconds: Int? = Self.defaultRunSeconds
+            var descriptor: String?
+            var runSeconds = Arguments.defaultRunSeconds
             var noTimeLimit = false
             var commands = false
             var restore = false
@@ -48,75 +75,58 @@ struct VMHelper {
             var from: String?
             var to: String?
             var cpus = 6
-            var memMiB = 10_240
+            var memoryMiB = 10_240
             var diskGiB = 64
 
-            var rest = arguments.makeIterator()
-            while let argument = rest.next() {
+            /// A number option: where it goes, its floor, and what its error says it needs.
+            private struct Number {
+                let field: WritableKeyPath<Parsed, Int>
+                let least: Int
+                let needs: String
+            }
+
+            // Computed, not stored: key paths are not Sendable, and the tables are read once per argument.
+            private static var switches: [String: WritableKeyPath<Self, Bool>] {
+                ["--no-time-limit": \.noTimeLimit, "--commands": \.commands, "--restore": \.restore]
+            }
+            private static var paths: [String: (field: WritableKeyPath<Self, String?>, needs: String)] {
+                [
+                    "--ipsw": (\.ipsw, "a path"), "--bundle": (\.bundle, "a directory path"),
+                    "--from": (\.from, "a directory path"), "--to": (\.to, "a directory path"),
+                ]
+            }
+            private static var numbers: [String: Number] {
+                [
+                    "--run-seconds": Number(field: \.runSeconds, least: 1, needs: "a positive number"),
+                    "--cpus": Number(field: \.cpus, least: 1, needs: "a positive integer"),
+                    "--memory-mib": Number(field: \.memoryMiB, least: 1_024, needs: "at least 1024"),
+                    "--disk-gib": Number(field: \.diskGiB, least: 16, needs: "at least 16"),
+                ]
+            }
+
+            mutating func take(_ argument: String, from rest: inout IndexingIterator<[String]>) throws {
                 if let requested = Mode(rawValue: argument) {
                     guard mode == nil else { throw HelperFailure.usage("give exactly one mode flag") }
                     mode = requested
                 } else if argument == "--descriptor" {
-                    guard let value = rest.next() else { throw HelperFailure.usage("--descriptor needs a path, or - for standard input") }
-                    path = value == "-" ? nil : value
-                } else if argument == "--run-seconds" {
-                    guard let value = rest.next(), let parsed = Int(value), parsed > 0 else {
-                        throw HelperFailure.usage("--run-seconds needs a positive number")
+                    guard let value = rest.next() else {
+                        throw HelperFailure.usage("--descriptor needs a path, or - for standard input")
                     }
-                    seconds = parsed
-                } else if argument == "--no-time-limit" {
-                    noTimeLimit = true
-                } else if argument == "--commands" {
-                    commands = true
-                } else if argument == "--restore" {
-                    restore = true
-                } else if argument == "--ipsw" {
-                    guard let value = rest.next() else { throw HelperFailure.usage("--ipsw needs a path") }
-                    ipsw = value
-                } else if argument == "--bundle" {
-                    guard let value = rest.next() else { throw HelperFailure.usage("--bundle needs a directory path") }
-                    bundle = value
-                } else if argument == "--from" {
-                    guard let value = rest.next() else { throw HelperFailure.usage("--from needs a directory path") }
-                    from = value
-                } else if argument == "--to" {
-                    guard let value = rest.next() else { throw HelperFailure.usage("--to needs a directory path") }
-                    to = value
-                } else if argument == "--cpus" {
-                    guard let value = rest.next(), let parsed = Int(value), parsed > 0 else {
-                        throw HelperFailure.usage("--cpus needs a positive integer")
+                    descriptor = value == "-" ? nil : value
+                } else if let field = Self.switches[argument] {
+                    self[keyPath: field] = true
+                } else if let path = Self.paths[argument] {
+                    guard let value = rest.next() else { throw HelperFailure.usage("\(argument) needs \(path.needs)") }
+                    self[keyPath: path.field] = value
+                } else if let number = Self.numbers[argument] {
+                    guard let value = rest.next(), let parsed = Int(value), parsed >= number.least else {
+                        throw HelperFailure.usage("\(argument) needs \(number.needs)")
                     }
-                    cpus = parsed
-                } else if argument == "--memory-mib" {
-                    guard let value = rest.next(), let parsed = Int(value), parsed >= 1024 else {
-                        throw HelperFailure.usage("--memory-mib needs at least 1024")
-                    }
-                    memMiB = parsed
-                } else if argument == "--disk-gib" {
-                    guard let value = rest.next(), let parsed = Int(value), parsed >= 16 else {
-                        throw HelperFailure.usage("--disk-gib needs at least 16")
-                    }
-                    diskGiB = parsed
+                    self[keyPath: number.field] = parsed
                 } else {
                     throw HelperFailure.usage("unknown argument \(argument)")
                 }
             }
-            guard let mode else { throw HelperFailure.usage("give one mode: --dry-run, --probe, --start, --install-macos, or --clone") }
-            guard !commands || (mode == .start && path != nil) else {
-                throw HelperFailure.usage("--commands goes with --start and a --descriptor path: standard input carries the commands")
-            }
-            self.mode = mode
-            descriptorPath = path
-            runSeconds = noTimeLimit ? nil : seconds
-            takesCommands = commands
-            restoreSavedState = restore
-            ipswPath = ipsw
-            bundlePath = bundle
-            fromPath = from
-            toPath = to
-            cpuCount = cpus
-            memoryMiB = memMiB
-            self.diskGiB = diskGiB
         }
     }
 

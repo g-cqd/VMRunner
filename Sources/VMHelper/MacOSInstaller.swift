@@ -79,7 +79,7 @@ enum MacOSInstaller {
             var last = -1
             while !Task.isCancelled {
                 let percent = Int((installer.progress.fractionCompleted * 100).rounded())
-                if percent != last, percent % 5 == 0 || percent == 100 {
+                if percent != last, percent.isMultiple(of: 5) || percent == 100 {
                     last = percent
                     emitter.emit(.policy, message: "install \(percent)%", check: "progress")
                 }
@@ -104,10 +104,9 @@ enum MacOSInstaller {
         try fileManager.createDirectory(
             at: destination.directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
 
-        for item in [source.disk, source.auxiliaryStorage, source.hardwareModel, source.savedState] {
-            if fileManager.fileExists(atPath: item.path) {
-                try fileManager.copyItem(at: item, to: destination.directory.appending(path: item.lastPathComponent))
-            }
+        for item in [source.disk, source.auxiliaryStorage, source.hardwareModel, source.savedState]
+        where fileManager.fileExists(atPath: item.path) {
+            try fileManager.copyItem(at: item, to: destination.directory.appending(path: item.lastPathComponent))
         }
         if fileManager.fileExists(atPath: source.savedState.path) {
             try fileManager.copyItem(at: source.machineIdentifier, to: destination.machineIdentifier)

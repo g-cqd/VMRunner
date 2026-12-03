@@ -151,7 +151,7 @@ struct MachineRun {
     }
 
     private func installSignalSources(delegate: Delegate) -> [any DispatchSourceSignal] {
-        // DispatchSourceSignal requires a DispatchQueue; use main queue to stay serialized with VZVirtualMachine.
+        // A signal source needs a queue: the main one keeps its handlers serialized with VZVirtualMachine.
         signal(SIGUSR1, SIG_IGN)
         signal(SIGTERM, SIG_IGN)
         signal(SIGINT, SIG_IGN)
@@ -173,9 +173,33 @@ struct MachineRun {
         machine.delegate = delegate
 
         let signals = installSignalSources(delegate: delegate)
-        defer { signals.forEach { $0.cancel() } }
+        defer {
+            for source in signals { source.cancel() }
+        }
 
         emitter.emit(.booting)
+        try await start(machine)
+
+        let forwarders = startVsockForwarders(for: machine)
+        defer {
+            for forwarder in forwarders { forwarder.stop() }
+        }
+        emitter.emit(.running)
+
+        let limit: Task<Void, Never>? = runSeconds.map { seconds in
+            Task { @MainActor in
+                // Cancelled when the machine stops first: the sleep then throws, and nothing is finished.
+                guard (try? await Task.sleep(for: .seconds(seconds))) != nil else { return }
+                delegate.finish(.timeLimit)
+            }
+        }
+        defer { limit?.cancel() }
+
+        try await conclude(machine, delegate: delegate, outcome: await delegate.firstOutcome())
+    }
+
+    /// Restores the saved state when asked and there is one, else boots, with the start options a macOS guest takes.
+    private func start(_ machine: VZVirtualMachine) async throws {
         do {
             if restoreSavedState, let path = descriptor.macPlatform?.savedState, FileManager.default.fileExists(atPath: path) {
                 try await machine.restoreMachineStateFrom(url: URL(filePath: path))
@@ -188,20 +212,11 @@ struct MachineRun {
         } catch {
             throw HelperFailure.virtualMachine("the machine failed to start: \(error.localizedDescription)")
         }
+    }
 
-        let forwarders = startVsockForwarders(for: machine)
-        defer { forwarders.forEach { $0.stop() } }
-        emitter.emit(.running)
-
-        let limit: Task<Void, any Error>? = runSeconds.map { seconds in
-            Task { @MainActor in
-                try await Task.sleep(for: .seconds(seconds))
-                delegate.finish(.timeLimit)
-            }
-        }
-        defer { limit?.cancel() }
-
-        switch await delegate.firstOutcome() {
+    /// Stops, saves or reports the machine as the first `outcome` says.
+    private func conclude(_ machine: VZVirtualMachine, delegate: Delegate, outcome: Outcome) async throws {
+        switch outcome {
         case .guestStopped:
             emitter.emit(.stopped, message: "guest")
         case .saveAndStop:
@@ -219,7 +234,7 @@ struct MachineRun {
             } else {
                 // Allow up to 15 s for graceful guest shutdown before forcing stop.
                 let force = Task { @MainActor in
-                    try await Task.sleep(for: .seconds(15))
+                    guard (try? await Task.sleep(for: .seconds(15))) != nil else { return }
                     try? await machine.stop()
                 }
                 _ = await delegate.firstOutcome()
@@ -238,14 +253,12 @@ struct MachineRun {
         }
     }
 
-    private final class MachineBox: @unchecked Sendable {
-        // SAFETY: Weak reference read exclusively on `@MainActor` inside `openVsock`.
+    private final class MachineBox: @unchecked Sendable {  // SAFETY: its weak reference is read on @MainActor only (openVsock)
         weak var machine: VZVirtualMachine?
         init(_ machine: VZVirtualMachine) { self.machine = machine }
     }
 
-    private final class ConnectionKeeper: @unchecked Sendable {
-        // SAFETY: Written once at init and released once from PortForwarder's completion callback.
+    private final class ConnectionKeeper: @unchecked Sendable {  // SAFETY: set at init, released once by PortForwarder's completion
         private var connection: VZVirtioSocketConnection?
         init(_ connection: VZVirtioSocketConnection) { self.connection = connection }
         func release() {

@@ -154,19 +154,8 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         return descriptor
     }
 
-    public func validate() throws {
-        guard version == Self.currentVersion else {
-            throw HelperFailure.invalidDescriptor(
-                "unsupported descriptor version \(version); this helper reads version \(Self.currentVersion)")
-        }
-        guard !name.isEmpty, name.count <= Self.nameLimit,
-            name.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7F })
-        else {
-            throw HelperFailure.invalidDescriptor("the name must be 1 to \(Self.nameLimit) printable characters")
-        }
-        guard cpuCount >= 1, memoryMiB >= 1 else {
-            throw HelperFailure.invalidDescriptor("cpuCount and memoryMiB must be positive")
-        }
+    /// The boot's fields agree with its kind: each kind's own present, the others' absent.
+    private func validateBoot() throws {
         switch boot.kind {
         case .efi:
             guard boot.variableStore != nil else { throw HelperFailure.invalidDescriptor("an efi boot needs a variableStore") }
@@ -185,6 +174,22 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
             }
             try macPlatform.validate()
         }
+    }
+
+    public func validate() throws {
+        guard version == Self.currentVersion else {
+            throw HelperFailure.invalidDescriptor(
+                "unsupported descriptor version \(version); this helper reads version \(Self.currentVersion)")
+        }
+        guard !name.isEmpty, name.count <= Self.nameLimit,
+            name.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7F })
+        else {
+            throw HelperFailure.invalidDescriptor("the name must be 1 to \(Self.nameLimit) printable characters")
+        }
+        guard cpuCount >= 1, memoryMiB >= 1 else {
+            throw HelperFailure.invalidDescriptor("cpuCount and memoryMiB must be positive")
+        }
+        try validateBoot()
         // A kernel boot with an initial ramdisk can run from memory alone (a netboot image does).
         let runsFromMemory = boot.kind == .kernel && boot.initrd != nil
         guard !disks.isEmpty || installerISO != nil || runsFromMemory else {
