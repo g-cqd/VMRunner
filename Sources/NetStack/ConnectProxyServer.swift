@@ -9,7 +9,7 @@ import Network
 ///   `ConnectProxyAuthorizer`.
 /// - Dials **strictly** the validated pinned `IPAddress` returned by `ConnectProxyAuthorizer` (never re-resolves the
 ///   hostname, eliminating DNS rebinding TOCTOU) and relays bytes bidirectionally until either peer closes.
-package final class ConnectProxyServer: @unchecked Sendable {  // all mutable state accessed exclusively on `queue`
+package final class ConnectProxyServer: @unchecked Sendable {  // @dw:accept:this referenced-only-by-tests -- on queue
     private let authorizer: ConnectProxyAuthorizer
     // Network.framework NWListener/NWConnection requires a queue.
     // swiftlint:disable:next no_dispatch_queue

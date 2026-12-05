@@ -7,7 +7,7 @@ package import Foundation
 /// - Strict sequence-number monotonicity prevents replay and out-of-order injection.
 /// - Payload size is capped (`maximumFrameBytes`) before decoding so a compromised guest cannot exhaust host memory.
 /// - Patch extraction sanitizes output paths and refuses path traversal (`..`), absolute paths, or oversized diffs.
-package enum VsockAgentProtocol {
+package enum VsockAgentProtocol {  // @dw:accept:this referenced-only-by-tests -- ahead of wiring
     package static let maximumFrameBytes = 16 << 20
 
     package enum Failure: Error, Equatable, Sendable {
@@ -147,7 +147,7 @@ package enum VsockAgentProtocol {
 }
 
 /// Structured, SIEM-ready evidence bundle emitted after an isolated agent run (V7 / R-OPS-1).
-package struct SandboxEvidenceBundle: Codable, Equatable, Sendable {
+package struct SandboxEvidenceBundle: Codable, Equatable, Sendable {  // @dw:accept:this referenced-only-by-tests -- ahead of wiring
     package let runID: UUID
     package let profile: String
     package let startedAt: String
