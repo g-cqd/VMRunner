@@ -28,8 +28,9 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2", traits: []),
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
         // The MCP server's protocol (AgentBridge, so `vmr control mcp` only); without its HTTP trait. Brings in aemi and AemiJSON.
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "ea5198c9320790f463e4b3da18440584c1ce9c9f", traits: []),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "c8279962315caa365e273f85da512b64ac046e6b"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "20c0878f02757fd36ec64e3fc46e25d7de02794c", traits: []),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3f1a8630486aded74a342b16cd6110d159ea6531"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "90e30b91b77934231a1ae14ffe7d379f533a913e"),
         // Debounces settings writes in the app; also brings in swift-collections.
         .package(url: "https://github.com/apple/swift-async-algorithms.git", exact: "1.1.7"),
         // HeapModule backs TestKit's TestClock sleeper queue.
@@ -115,7 +116,7 @@ let package = Package(
         // and the connection, listener and client over a private local socket; and the signed host-guest agent protocol over
         // vsock (HMAC-SHA256 frames, V4 / V7), whose CryptoKit keeps it out of GuestConsole. It links GuestConsole for the
         // socket calls, so the private-socket rules have one implementation, and the system frameworks.
-        .target(name: "ControlProtocol", dependencies: ["GuestConsole"], path: "Sources/ControlProtocol", swiftSettings: hardening),
+        .target(name: "ControlProtocol", dependencies: ["GuestConsole", .product(name: "AemiJSONEngine", package: "AemiJSON")], path: "Sources/ControlProtocol", swiftSettings: hardening),
         .testTarget(
             name: "ControlProtocolTests", dependencies: ["ControlProtocol", "GuestConsole", "TestKit"],
             path: "Tests/ControlProtocolTests", swiftSettings: hardening),
@@ -153,14 +154,12 @@ let package = Package(
 
         // Deterministic and allocation-aware test support, vendored:
         // a controllable Clock, event probes, async gates and a malloc-count guard. Linked by test targets only.
-        .target(name: "CTestKitMalloc", path: "Sources/CTestKitMalloc"),
         .target(
             name: "TestKit",
-            dependencies: ["CTestKitMalloc", .product(name: "HeapModule", package: "swift-collections")],
+            dependencies: [.product(name: "AemiTestKit", package: "Aemi"), .product(name: "AemiMetrics", package: "Aemi")],
             path: "Sources/TestKit",
             swiftSettings: testSupportSettings
         ),
-        .testTarget(name: "TestKitTests", dependencies: ["TestKit"], path: "Tests/TestKitTests", swiftSettings: testSupportSettings),
 
         // Developer tooling, replacing the former shell and Python scripts: `swift run vmr --help`.
         // DevTools holds the logic, `vmr` is the single command-line entry point, the plugins below forward

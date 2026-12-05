@@ -1,3 +1,4 @@
+internal import AemiJSONEngine
 public import Foundation
 
 /// A request's id: a string, an integer or null (JSON-RPC 2.0). An answer carries the id of its request.
@@ -133,7 +134,7 @@ public enum RPCMessage {
     private static let deepestNesting = 8
 
     public static func parse(_ line: Data) -> RPCParse {
-        guard nesting(of: line) <= deepestNesting else {
+        guard JSONNesting.depth(of: Array(line), stoppingAbove: deepestNesting) <= deepestNesting else {
             return .invalid(RPCResponse(id: .null, error: .invalidRequest.with("the request is nested too deeply")))
         }
         guard let object = try? JSONSerialization.jsonObject(with: line, options: [.fragmentsAllowed]) else {
@@ -157,31 +158,7 @@ public enum RPCMessage {
 
     /// The deepest nesting of `{` and `[` in `line`, outside strings.
     public static func nesting(of line: Data) -> Int {
-        var depth = 0
-        var deepest = 0
-        var inString = false
-        var escaped = false
-        for byte in line {
-            if inString {
-                if escaped {
-                    escaped = false
-                } else if byte == UInt8(ascii: "\\") {
-                    escaped = true
-                } else if byte == UInt8(ascii: "\"") {
-                    inString = false
-                }
-                continue
-            }
-            switch byte {
-            case UInt8(ascii: "\""): inString = true
-            case UInt8(ascii: "{"), UInt8(ascii: "["):
-                depth += 1
-                deepest = max(deepest, depth)
-            case UInt8(ascii: "}"), UInt8(ascii: "]"): depth = max(0, depth - 1)
-            default: break
-            }
-        }
-        return deepest
+        JSONNesting.depth(of: Array(line), stoppingAbove: Int.max)
     }
 
     private static func request(from fields: [String: Any], id: RPCID, isNotification: Bool) -> RPCParse {
