@@ -1,110 +1,163 @@
 {
-  "originHash": "05f0ea95eb9a8f9b2864f68ea3e3c95dd9f7bb9d082da914f83532209ff14790",
-  "pins": [
+  "originHash" : "9fa9058f1f4bee5b622c56a991226442a04710417600abd7eb9a8b073d01d6f4",
+  "pins" : [
     {
-      "identity": "aemi",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/g-cqd/Aemi.git",
-      "state": {
-        "revision": "b86504c0479f3e566490e447febc8d70a621822b"
+      "identity" : "aemi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/Aemi.git",
+      "state" : {
+        "revision" : "03770724341abae41da27333f0c0786962fd7040"
       }
     },
     {
-      "identity": "aemijson",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/g-cqd/AemiJSON.git",
-      "state": {
-        "revision": "c8279962315caa365e273f85da512b64ac046e6b"
+      "identity" : "aemihttp",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/AemiHTTP.git",
+      "state" : {
+        "revision" : "a302c841bd019734c43ea33aa113c00ff21a99c2"
       }
     },
     {
-      "identity": "aemimcp",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/g-cqd/AemiMCP.git",
-      "state": {
-        "revision": "ea5198c9320790f463e4b3da18440584c1ce9c9f"
+      "identity" : "aemijson",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/AemiJSON.git",
+      "state" : {
+        "revision" : "7b21c68d545fb2d4b6f5a4d07865570293119f6f"
       }
     },
     {
-      "identity": "aemiregex",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/g-cqd/AemiRegex.git",
-      "state": {
-        "revision": "0afa4b8ec39dee2b75002e69fe95dea2ae7ecf12"
+      "identity" : "aemimcp",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/AemiMCP.git",
+      "state" : {
+        "revision" : "fc41eb11efd9e973b0a34cda93dab1cdf4e13788"
       }
     },
     {
-      "identity": "swift-argument-parser",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/apple/swift-argument-parser.git",
-      "state": {
-        "revision": "6a52f3251125d74daf04fcbd5e6f08a75d074382",
-        "version": "1.8.2"
+      "identity" : "aemiregex",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/AemiRegex.git",
+      "state" : {
+        "revision" : "ca02e30024cf700d81a4019d264267ba0a175c14"
       }
     },
     {
-      "identity": "swift-asn1",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/apple/swift-asn1.git",
-      "state": {
-        "revision": "97fd57437fc94cfa6b62f2b8f84c50f433534e17",
-        "version": "1.7.5"
+      "identity" : "swift-argument-parser",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-argument-parser.git",
+      "state" : {
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
       }
     },
     {
-      "identity": "swift-async-algorithms",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/apple/swift-async-algorithms.git",
-      "state": {
-        "revision": "13713a4ffdee8abd929f92568ee9462a46ae26e0",
-        "version": "1.1.7"
+      "identity" : "swift-asn1",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-asn1.git",
+      "state" : {
+        "revision" : "97fd57437fc94cfa6b62f2b8f84c50f433534e17",
+        "version" : "1.7.5"
       }
     },
     {
-      "identity": "swift-collections",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/apple/swift-collections.git",
-      "state": {
-        "revision": "88754449ab766a739610b660e117762115fabc9c",
-        "version": "1.7.6"
+      "identity" : "swift-async-algorithms",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-async-algorithms.git",
+      "state" : {
+        "revision" : "13713a4ffdee8abd929f92568ee9462a46ae26e0",
+        "version" : "1.1.7"
       }
     },
     {
-      "identity": "swift-crypto",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/apple/swift-crypto.git",
-      "state": {
-        "revision": "b0b1963823fe828065ef49c09c8c9489f43cf7be",
-        "version": "5.2.0"
+      "identity" : "swift-certificates",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-certificates.git",
+      "state" : {
+        "revision" : "ac5e08be49ab662815859ef1029b757fa857ae2c",
+        "version" : "1.21.2"
       }
     },
     {
-      "identity": "swift-subprocess",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/swiftlang/swift-subprocess.git",
-      "state": {
-        "revision": "dbe21bd7dfd4ffef8c32588918542a8abfa1b54c",
-        "version": "1.0.2"
+      "identity" : "swift-collections",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-collections.git",
+      "state" : {
+        "revision" : "88754449ab766a739610b660e117762115fabc9c",
+        "version" : "1.7.6"
       }
     },
     {
-      "identity": "swift-syntax",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/swiftlang/swift-syntax.git",
-      "state": {
-        "revision": "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
-        "version": "604.0.0"
+      "identity" : "swift-crypto",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-crypto.git",
+      "state" : {
+        "revision" : "b0b1963823fe828065ef49c09c8c9489f43cf7be",
+        "version" : "5.2.0"
       }
     },
     {
-      "identity": "swift-system",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/apple/swift-system",
-      "state": {
-        "revision": "869129b7bf4ecc57b97d0193ad29690ca2134750",
-        "version": "1.8.1"
+      "identity" : "swift-distributed-tracing",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-distributed-tracing.git",
+      "state" : {
+        "revision" : "9f982a7ec8dd815bf57024e39de592813ca14399",
+        "version" : "1.7.4"
+      }
+    },
+    {
+      "identity" : "swift-log",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-log.git",
+      "state" : {
+        "revision" : "c7413d967b97aae67c46452bf7645bdb7b200e8e",
+        "version" : "1.17.2"
+      }
+    },
+    {
+      "identity" : "swift-metrics",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-metrics.git",
+      "state" : {
+        "revision" : "5da0b6ea2a89dcce222eec559289e298d357d0a5",
+        "version" : "2.13.1"
+      }
+    },
+    {
+      "identity" : "swift-service-context",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-service-context.git",
+      "state" : {
+        "revision" : "853ba3d9ce78851b9cc20108e8bd4f13f7fa546c",
+        "version" : "1.5.1"
+      }
+    },
+    {
+      "identity" : "swift-subprocess",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-subprocess.git",
+      "state" : {
+        "revision" : "dbe21bd7dfd4ffef8c32588918542a8abfa1b54c",
+        "version" : "1.0.2"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    },
+    {
+      "identity" : "swift-system",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-system",
+      "state" : {
+        "revision" : "869129b7bf4ecc57b97d0193ad29690ca2134750",
+        "version" : "1.8.1"
       }
     }
   ],
-  "version": 3
+  "version" : 3
 }
