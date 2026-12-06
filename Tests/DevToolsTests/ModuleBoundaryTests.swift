@@ -101,7 +101,7 @@ struct ModuleBoundaryTests {
     func theControlLibraryDependsOnTheConsoleLibraryOnly() throws {
         let control = try Self.dependencies(of: "ControlProtocol", in: try Self.manifest())
         #expect(control.targets == ["GuestConsole"], "ControlProtocol links GuestConsole and nothing else: \(control.targets)")
-        #expect(control.products.isEmpty, "ControlProtocol depends on no package product: \(control.products)")
+        #expect(control.products == ["AemiJSONEngine"], "ControlProtocol links AemiJSONEngine only: \(control.products)")
     }
 
     /// The MCP server (roadmap 0005) reaches the service through the control library's client, reads and writes with the
