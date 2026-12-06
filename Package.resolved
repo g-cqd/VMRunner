@@ -1,12 +1,12 @@
 {
-  "originHash" : "c9f2f98971312370a4ad45bd3313ee69f9a01caf5970de8ec2dad1c1d54e9347",
+  "originHash" : "c739e8e4939cfa3487624c844a362407f36b9af3ab15e9f21d448c4727c65d90",
   "pins" : [
     {
       "identity" : "aemi",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Aemi.git",
       "state" : {
-        "revision" : "c78245d7034063405df05b510c055435d3349bca"
+        "revision" : "716ab57e9e4693ff009487351f737a7d422c6660"
       }
     },
     {
@@ -14,7 +14,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHTTP.git",
       "state" : {
-        "revision" : "163c96962b1279ad7e2ef3ed36eca19aca4e7ec4"
+        "revision" : "32d7050d9610ee9e1aeb207060a0f82c2e5487d2"
       }
     },
     {
@@ -22,7 +22,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
-        "revision" : "b84651921105bd24c3e9b820f7641c8bc351706b"
+        "revision" : "cb67fc89c93e2897f8939c5c59a53aa07025f497"
       }
     },
     {
@@ -30,7 +30,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiMCP.git",
       "state" : {
-        "revision" : "32bd1099a6a3cb8d0cd2bd1b7bea936d614e597c"
+        "revision" : "c3b2e0a0fa31f16ca3395ab27f71be1e0499dc15"
       }
     },
     {
@@ -38,7 +38,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiRegex.git",
       "state" : {
-        "revision" : "29c4ab374f5639a6f47c29c144e071bf37f4bbd7"
+        "revision" : "ae87104c775b6c468e8f283bd5e699aff7090c53"
       }
     },
     {
