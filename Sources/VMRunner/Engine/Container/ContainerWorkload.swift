@@ -55,7 +55,7 @@ final class ContainerWorkload: Workload {
         try process.start()
         activity = host.beginActivity(options: Self.activityOptions, reason: Self.activityReason)
         // No event or exit can be applied before this suspends: they run on this actor.
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             guard starting == nil else {
                 continuation.resume(throwing: ContainerProcessError(reason: "The container is already starting."))
                 return
