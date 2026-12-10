@@ -1,5 +1,5 @@
 {
-  "originHash" : "6347e2eb2b5aa486aaf7c4e82310271c9c23311f96726d0f90d670f7bb6d13de",
+  "originHash" : "a3e6f89bf9d71cfb82d500bac6325c7f5711eac61660cb9936bc6a352e0f0e53",
   "pins" : [
     {
       "identity" : "aemi",
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections.git",
       "state" : {
-        "revision" : "88754449ab766a739610b660e117762115fabc9c",
-        "version" : "1.7.6"
+        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
+        "version" : "1.7.7"
       }
     },
     {
