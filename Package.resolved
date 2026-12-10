@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Aemi.git",
       "state" : {
-        "revision" : "716ab57e9e4693ff009487351f737a7d422c6660",
-        "version" : "0.1.0"
+        "revision" : "f02b6c68e87ebfa58d33e02e4d69c88e4ea0abc3",
+        "version" : "0.1.2"
       }
     },
     {
