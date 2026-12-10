@@ -28,9 +28,9 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2", traits: []),
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
         // The MCP server's protocol (AgentBridge, so `vmr control mcp` only); without its HTTP trait. Brings in aemi and AemiJSON.
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.0", traits: []),
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.0"),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.1.4"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.1", traits: []),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.5"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.5"),
         // Debounces settings writes in the app; also brings in swift-collections.
         .package(url: "https://github.com/apple/swift-async-algorithms.git", exact: "1.1.7"),
         // HeapModule backs TestKit's TestClock sleeper queue.
@@ -116,7 +116,9 @@ let package = Package(
         // and the connection, listener and client over a private local socket; and the signed host-guest agent protocol over
         // vsock (HMAC-SHA256 frames, V4 / V7), whose CryptoKit keeps it out of GuestConsole. It links GuestConsole for the
         // socket calls, so the private-socket rules have one implementation, and the system frameworks.
-        .target(name: "ControlProtocol", dependencies: ["GuestConsole", .product(name: "AemiJSONEngine", package: "AemiJSON")], path: "Sources/ControlProtocol", swiftSettings: hardening),
+        .target(
+            name: "ControlProtocol", dependencies: ["GuestConsole", .product(name: "AemiJSONEngine", package: "AemiJSON")],
+            path: "Sources/ControlProtocol", swiftSettings: hardening),
         .testTarget(
             name: "ControlProtocolTests", dependencies: ["ControlProtocol", "GuestConsole", "TestKit"],
             path: "Tests/ControlProtocolTests", swiftSettings: hardening),
