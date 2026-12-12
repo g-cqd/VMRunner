@@ -34,7 +34,7 @@ let package = Package(
         // Debounces settings writes in the app; also brings in swift-collections.
         .package(url: "https://github.com/apple/swift-async-algorithms.git", exact: "1.1.7"),
         // HeapModule backs TestKit's TestClock sleeper queue.
-        .package(url: "https://github.com/apple/swift-collections.git", exact: "1.7.6"),
+        .package(url: "https://github.com/apple/swift-collections.git", exact: "1.7.7"),
     ],
     targets: [
         .executableTarget(
@@ -116,7 +116,9 @@ let package = Package(
         // and the connection, listener and client over a private local socket; and the signed host-guest agent protocol over
         // vsock (HMAC-SHA256 frames, V4 / V7), whose CryptoKit keeps it out of GuestConsole. It links GuestConsole for the
         // socket calls, so the private-socket rules have one implementation, and the system frameworks.
-        .target(name: "ControlProtocol", dependencies: ["GuestConsole", .product(name: "AemiJSONEngine", package: "AemiJSON")], path: "Sources/ControlProtocol", swiftSettings: hardening),
+        .target(
+            name: "ControlProtocol", dependencies: ["GuestConsole", .product(name: "AemiJSONEngine", package: "AemiJSON")],
+            path: "Sources/ControlProtocol", swiftSettings: hardening),
         .testTarget(
             name: "ControlProtocolTests", dependencies: ["ControlProtocol", "GuestConsole", "TestKit"],
             path: "Tests/ControlProtocolTests", swiftSettings: hardening),
