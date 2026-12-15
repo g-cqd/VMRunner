@@ -28,13 +28,14 @@ public final class PortForwarder: Sendable {
     private let listener: Int32
     private let identity: SocketIdentity
     private let open: @Sendable () async -> Channel?
-    /// Written once to wake the accept loop for ``stop()``.
-    private let wake: (read: Int32, write: Int32)
-    private let state = Mutex(State())
+    /// Pipe read end monitored by `acceptLoop`; the write end lives in `state` so `stop()` cannot write after close.
+    private let wakeRead: Int32
+    private let state: Mutex<State>
 
     private struct State {
         var isStopped = false
         var started = false
+        var wakeWrite: Int32
         /// The descriptors of the relays running now, shut down by ``stop()``.
         var relayed: Set<Int32> = []
     }
@@ -50,6 +51,8 @@ public final class PortForwarder: Sendable {
         // `pipe` fills exactly two descriptors.
         guard unsafe pipe(&pipeEnds) == 0 else { throw ConsoleError.system(call: "pipe", code: errno) }
         for end in pipeEnds { _ = fcntl(end, F_SETFD, FD_CLOEXEC) }
+        let writeFlags = fcntl(pipeEnds[1], F_GETFL)
+        if writeFlags >= 0 { _ = fcntl(pipeEnds[1], F_SETFL, writeFlags | O_NONBLOCK) }
         do {
             (listener, identity) = try ConsoleSocket.listen(at: socketPath)
         } catch {
@@ -58,7 +61,8 @@ public final class PortForwarder: Sendable {
         }
         self.socketPath = socketPath
         self.open = open
-        wake = (pipeEnds[0], pipeEnds[1])
+        wakeRead = pipeEnds[0]
+        state = Mutex(State(wakeWrite: pipeEnds[1]))
     }
 
     deinit { stop() }
@@ -78,17 +82,23 @@ public final class PortForwarder: Sendable {
 
     /// Stops accepting, shuts down the relays running now, and removes the socket. Idempotent.
     public func stop() {
-        let (wasStarted, open) = state.withLock { state -> (Bool, Set<Int32>) in
-            guard !state.isStopped else { return (true, []) }
+        let shouldCloseListener = state.withLock { state -> Bool in
+            guard !state.isStopped else { return false }
             state.isStopped = true
-            return (state.started, state.relayed)
+            for descriptor in state.relayed { _ = shutdown(descriptor, SHUT_RDWR) }
+            if state.started {
+                if state.wakeWrite >= 0 {
+                    var byte: UInt8 = 1
+                    // `write` reads one byte while holding the lock so `closeListener` cannot close/recycle the fd first.
+                    _ = unsafe write(state.wakeWrite, &byte, 1)
+                    ConsoleSocket.close(state.wakeWrite)
+                    state.wakeWrite = -1
+                }
+                return false
+            }
+            return true
         }
-        for descriptor in open { _ = shutdown(descriptor, SHUT_RDWR) }
-        if wasStarted {
-            var byte: UInt8 = 1
-            // `write` reads one byte.
-            _ = unsafe write(wake.write, &byte, 1)
-        } else {
+        if shouldCloseListener {
             closeListener()
         }
     }
@@ -98,8 +108,13 @@ public final class PortForwarder: Sendable {
     private func closeListener() {
         ConsoleSocket.removeSocket(at: socketPath, identity: identity)
         ConsoleSocket.close(listener)
-        ConsoleSocket.close(wake.read)
-        ConsoleSocket.close(wake.write)
+        ConsoleSocket.close(wakeRead)
+        state.withLock { state in
+            if state.wakeWrite >= 0 {
+                ConsoleSocket.close(state.wakeWrite)
+                state.wakeWrite = -1
+            }
+        }
     }
 
     // MARK: Accepting
@@ -107,7 +122,7 @@ public final class PortForwarder: Sendable {
     private func acceptLoop() {
         defer { closeListener() }
         var descriptors = [
-            pollfd(fd: listener, events: Int16(POLLIN), revents: 0), pollfd(fd: wake.read, events: Int16(POLLIN), revents: 0),
+            pollfd(fd: listener, events: Int16(POLLIN), revents: 0), pollfd(fd: wakeRead, events: Int16(POLLIN), revents: 0),
         ]
         while !stopped {
             // `poll` reads and writes the two entries.
@@ -155,8 +170,10 @@ public final class PortForwarder: Sendable {
     }
 
     private func finish(_ descriptor: Int32) {
-        _ = state.withLock { $0.relayed.remove(descriptor) }
-        ConsoleSocket.close(descriptor)
+        state.withLock { state in
+            state.relayed.remove(descriptor)
+            ConsoleSocket.close(descriptor)
+        }
     }
 
     // MARK: Relaying
