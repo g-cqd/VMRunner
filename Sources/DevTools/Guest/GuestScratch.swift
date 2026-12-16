@@ -21,6 +21,8 @@ struct GuestScratch: Equatable {
     /// The network policy a filtered guest enforces (the descriptor names it), and the named pipe its helper reads commands from.
     var policyFile: URL { runDirectory.appending(path: "policy.json") }
     var commandPipe: URL { runDirectory.appending(path: "commands.fifo") }
+    /// The helper's own end of a lab network card's socket (ADR-0061); the switch answers it here.
+    var lanSocket: URL { runDirectory.appending(path: "lan.sock") }
 
     /// The directory `path` names (relative to `workingDirectory`). Refuses the root of the disk, the home folder and
     /// anything inside the user's `Library`, where the app keeps its machines, whatever links lead there.

@@ -19,11 +19,16 @@ enum MachineConfiguration {
         let hostDescriptor: Int32?
         let consoleDescriptor: Int32?
         let networkStack: UserNetStack?
+        /// The helper's bound socket of a `lan` card, and its path (removed when the helper ends).
+        let lanDescriptor: Int32?
+        let lanPath: String?
 
         /// Closes what a configuration that is not going to run holds.
         func release() {
             if let hostDescriptor { close(hostDescriptor) }
             if let consoleDescriptor { close(consoleDescriptor) }
+            if let lanDescriptor { close(lanDescriptor) }
+            if let lanPath { _ = unsafe unlink(lanPath) }
         }
     }
 
@@ -64,11 +69,24 @@ enum MachineConfiguration {
             if let host = console?.hostDescriptor { close(host) }
             throw error
         }
-        configuration.networkDevices = network.devices
+        var devices = network.devices
+        var lan: (device: VZNetworkDeviceConfiguration, descriptor: Int32)?
+        if let card = descriptor.lan {
+            do {
+                let made = try lanCard(card)
+                devices.append(made.device)
+                lan = made
+            } catch {
+                if let host = console?.hostDescriptor { close(host) }
+                if let host = network.hostDescriptor { close(host) }
+                throw error
+            }
+        }
+        configuration.networkDevices = devices
 
         let built = Built(
             configuration: configuration, hostDescriptor: network.hostDescriptor, consoleDescriptor: console?.hostDescriptor,
-            networkStack: network.stack)
+            networkStack: network.stack, lanDescriptor: lan?.descriptor, lanPath: descriptor.lan?.bindSocket)
         do {
             try configuration.validate()
         } catch {
@@ -230,6 +248,33 @@ enum MachineConfiguration {
         case .filtered:
             return try filteredNetwork(descriptor)
         }
+    }
+
+    /// The second card of a `lan` descriptor: a virtio card whose attachment is a datagram socket bound at `bindSocket` and
+    /// connected to the switch's socket, so every frame the guest sends reaches the switch and the switch's replies reach the
+    /// guest. This is the shape vfkit and gvisor-tap-vsock use for their `unixgram` networks.
+    private static func lanCard(_ lan: HelperDescriptor.LAN) throws -> (device: VZNetworkDeviceConfiguration, descriptor: Int32) {
+        guard let mac = VZMACAddress(string: lan.mac) else {
+            throw HelperFailure.virtualMachine("the lan mac \(lan.mac) is not a MAC address the framework accepts")
+        }
+        let socketDescriptor: Int32
+        do {
+            socketDescriptor = try LocalDatagramSocket.bound(
+                at: lan.bindSocket, connectedTo: lan.switchSocket, bufferSize: DatagramPair.bufferSize)
+        } catch {
+            throw HelperFailure.virtualMachine("cannot join the lan switch at \(lan.switchSocket): \(error)")
+        }
+        // The attachment owns a duplicate; the helper keeps its own descriptor open for as long as the machine runs.
+        let owned = dup(socketDescriptor)
+        guard owned >= 0 else {
+            close(socketDescriptor)
+            throw HelperFailure.virtualMachine("cannot duplicate the lan socket (errno \(errno))")
+        }
+        let attachment = VZFileHandleNetworkDeviceAttachment(fileHandle: FileHandle(fileDescriptor: owned, closeOnDealloc: true))
+        let device = VZVirtioNetworkDeviceConfiguration()
+        device.macAddress = mac
+        device.attachment = attachment
+        return (device, socketDescriptor)
     }
 
     /// A virtio card on one end of the stack's socket pair, as the app's `UserNetStack.attachment` makes it. That glue needs

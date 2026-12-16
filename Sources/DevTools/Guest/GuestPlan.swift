@@ -23,6 +23,18 @@ struct GuestPlan: Equatable {
     /// The policy file of a filtered network, or `nil` for the default policy.
     var policyFile: URL?
     var denyAction = HelperDescriptor.DenyAction.reset
+    /// A second card on a lab switch (`vmr guest switch`), or `nil` for none.
+    var lan: LAN?
+
+    /// The lab switch a guest joins, and the guest's address on it.
+    struct LAN: Equatable {
+        /// The scratch directory the switch was started in; its socket is `switch.sock` there.
+        var switchDirectory: URL
+        /// Six hex octets, locally administered and unicast.
+        var mac: String
+
+        var switchSocket: URL { switchDirectory.appending(path: LabSwitch.socketName) }
+    }
 
     func validate() throws {
         guard Self.cpuRange.contains(cpuCount) else {
@@ -42,6 +54,9 @@ struct GuestPlan: Equatable {
         }
         guard network == .filtered || (policyFile == nil && denyAction == .reset) else {
             throw ToolError.usage("--policy and --deny-action belong to --net filtered")
+        }
+        if let lan, !HelperDescriptor.LAN.isAcceptableMAC(lan.mac) {
+            throw ToolError.usage("--lan-mac must be six hex octets, locally administered and unicast, such as 02:76:6d:72:00:01")
         }
     }
 
@@ -78,6 +93,7 @@ struct GuestPlan: Equatable {
                 kind: .kernel, kernel: files.kernel.path, initrd: files.initramfs.path,
                 commandLine: commandLine ?? Self.defaultCommandLine(release: files.version)),
             network: network, console: .init(socket: scratch.socket.path),
-            networkPolicy: network == .filtered ? scratch.policyFile.path : nil, denyAction: denyAction)
+            networkPolicy: network == .filtered ? scratch.policyFile.path : nil, denyAction: denyAction,
+            lan: lan.map { .init(switchSocket: $0.switchSocket.path, bindSocket: scratch.lanSocket.path, mac: $0.mac) })
     }
 }

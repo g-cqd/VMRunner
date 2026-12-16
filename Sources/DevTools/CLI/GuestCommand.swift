@@ -14,7 +14,7 @@ struct GuestCommand: AsyncParsableCommand {
             never your Library. `start` boots a virtual machine: agents run it only when the owner has authorised real-guest \
             runs for the session.
             """,
-        subcommands: [Fetch.self, Start.self, Exec.self, Console.self, Policy.self, Flows.self, Stop.self]
+        subcommands: [Fetch.self, Start.self, GuestSwitchCommand.self, Exec.self, Console.self, Policy.self, Flows.self, Stop.self]
     )
 
     /// `--directory`, shared by the commands that work on a scratch directory.
@@ -129,9 +129,25 @@ struct GuestCommand: AsyncParsableCommand {
             })
         var denyAction = HelperDescriptor.DenyAction.reset
 
+        @Option(
+            name: .long,
+            help: ArgumentHelp(
+                "Add a second card on the lab switch started in this directory (`vmr guest switch`); needs --lan-mac.", valueName: "dir"))
+        var lan: String?
+
+        @Option(name: .long, help: ArgumentHelp("With --lan: the second card's MAC address, such as 02:76:6d:72:00:01.", valueName: "mac"))
+        var lanMac: String?
+
         func run() async throws {
             try await perform {
                 var plan = GuestPlan(cpuCount: cpus, memoryMiB: memoryMib, commandLine: commandLine)
+                switch (lan, lanMac) {
+                case (nil, nil): break
+                case (let directory?, let mac?):
+                    let switchScratch = try GuestScratch(path: directory, workingDirectory: project.workingDirectory())
+                    plan.lan = GuestPlan.LAN(switchDirectory: switchScratch.root, mac: mac.lowercased())
+                default: throw ToolError.usage("--lan and --lan-mac go together")
+                }
                 plan.network = net
                 plan.denyAction = denyAction
                 plan.policyFile = policy.map { URL(fileURLWithPath: $0, relativeTo: project.workingDirectory()).standardizedFileURL }

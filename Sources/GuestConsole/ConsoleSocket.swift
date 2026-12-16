@@ -121,8 +121,8 @@ package enum ConsoleSocket {
 
     // MARK: Addresses
 
-    /// Runs `body` with a `sockaddr_un` for `path`, which must fit.
-    private static func withAddress<Result>(
+    /// Runs `body` with a `sockaddr_un` for `path`, which must fit. Module-internal so `LocalDatagramSocket` builds addresses the same way.
+    static func withAddress<Result>(
         _ path: String, _ body: (UnsafePointer<sockaddr>, socklen_t) -> Result
     ) throws -> Result {
         let bytes = Array(path.utf8)

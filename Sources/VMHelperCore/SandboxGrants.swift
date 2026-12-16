@@ -29,6 +29,10 @@ public struct SandboxGrants: Equatable, Sendable {
     /// `descriptorPath` is where the helper reads the descriptor itself from, or `nil` when it arrives on standard input.
     /// The descriptor must already be canonical (`HelperDescriptor.canonicalized`).
     public init(descriptor: HelperDescriptor, descriptorPath: String?, level: SandboxLevel) throws {
+        // Neither engine can say "this one local socket pair" in its grants, so a lan card is refused rather than half-granted.
+        guard descriptor.lan == nil else {
+            throw HelperFailure.invalidDescriptor("a lan card is for plain real-guest runs; the sandbox engines grant none of its sockets")
+        }
         var read = descriptor.readPaths
         if let descriptorPath {
             try SandboxPath.validate(descriptorPath)

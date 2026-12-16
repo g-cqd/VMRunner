@@ -27,6 +27,8 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
     public var denyAction: DenyAction
     /// `macOS` boot only: platform artifacts, VirtioFS shares, vsock forwards, snapshot state, and provisioning.
     public var macPlatform: HelperMacPlatform?
+    /// A second virtio card on a host-side layer-2 switch (ADR-0061), next to `network`. Absent: no second card.
+    public var lan: LAN?
 
     public enum DenyAction: String, Codable, Sendable {
         /// The connection is refused at once.
@@ -45,6 +47,33 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
 
         public init(socket: String) {
             self.socket = socket
+        }
+    }
+
+    /// A second card whose frames go to a switch process on this Mac over a local datagram socket, so several helpers can share one
+    /// layer-2 segment (the framework's NAT keeps guests apart from each other). Neither socket carries a secret: both are local
+    /// sockets inside the user's private scratch directory.
+    public struct LAN: Codable, Equatable, Sendable {
+        /// Where the switch listens (`vmr guest switch`).
+        public var switchSocket: String
+        /// Where the helper binds its own end, so the switch can answer it. Created by the helper and removed when it ends.
+        public var bindSocket: String
+        /// The card's MAC address: six hex octets, locally administered and unicast (`02:xx:xx:xx:xx:xx` style).
+        public var mac: String
+
+        public init(switchSocket: String, bindSocket: String, mac: String) {
+            self.switchSocket = switchSocket
+            self.bindSocket = bindSocket
+            self.mac = mac
+        }
+
+        /// `mac` is six colon-separated hex octets whose first has the locally-administered bit set and the multicast bit clear.
+        public static func isAcceptableMAC(_ text: String) -> Bool {
+            let octets = text.split(separator: ":", omittingEmptySubsequences: false)
+            guard octets.count == 6, octets.allSatisfy({ $0.count == 2 && $0.allSatisfy(\.isHexDigit) }),
+                let first = UInt8(octets[0], radix: 16)
+            else { return false }
+            return first & 0x02 != 0 && first & 0x01 == 0
         }
     }
 
@@ -107,7 +136,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
     public init(
         version: Int = Self.currentVersion, name: String, cpuCount: Int = 2, memoryMiB: Int = 1024, boot: Boot, disks: [Disk] = [],
         installerISO: String? = nil, network: Network = .none, console: Console? = nil, networkPolicy: String? = nil,
-        denyAction: DenyAction = .reset, macPlatform: HelperMacPlatform? = nil
+        denyAction: DenyAction = .reset, macPlatform: HelperMacPlatform? = nil, lan: LAN? = nil
     ) {
         self.version = version
         self.name = name
@@ -121,6 +150,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         self.networkPolicy = networkPolicy
         self.denyAction = denyAction
         self.macPlatform = macPlatform
+        self.lan = lan
     }
 
     /// `version`, `name` and `boot` are required; everything else has the default the memberwise initializer has.
@@ -138,6 +168,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         networkPolicy = try container.decodeIfPresent(String.self, forKey: .networkPolicy)
         denyAction = try container.decodeIfPresent(DenyAction.self, forKey: .denyAction) ?? .reset
         macPlatform = try container.decodeIfPresent(HelperMacPlatform.self, forKey: .macPlatform)
+        lan = try container.decodeIfPresent(LAN.self, forKey: .lan)
     }
 
     // MARK: Reading
@@ -201,6 +232,20 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         for path in readPaths + readWritePaths {
             try SandboxPath.validate(path)
         }
+        if let lan {
+            try SandboxPath.validate(lan.switchSocket)
+            try SandboxPath.validate(lan.bindSocket)
+            for path in [lan.switchSocket, lan.bindSocket] where path.utf8.count > Console.socketPathLimit {
+                throw HelperFailure.invalidDescriptor(
+                    "the lan socket path is \(path.utf8.count) bytes; a local socket path holds at most \(Console.socketPathLimit)")
+            }
+            guard lan.switchSocket != lan.bindSocket else {
+                throw HelperFailure.invalidDescriptor("the lan switch socket and the helper's own socket must differ")
+            }
+            guard LAN.isAcceptableMAC(lan.mac) else {
+                throw HelperFailure.invalidDescriptor("the lan mac must be six hex octets, locally administered and unicast")
+            }
+        }
         if let console {
             try SandboxPath.validate(console.socket)
             guard console.socket.utf8.count <= Console.socketPathLimit else {
@@ -225,6 +270,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
     public var readWritePaths: [String] {
         var paths = disks.filter { !$0.readOnly }.map(\.path) + [boot.variableStore].compactMap(\.self)
         if let macPlatform { paths += macPlatform.readWritePaths }
+        if let lan { paths += [lan.bindSocket] }
         return Self.unique(paths)
     }
 
@@ -255,6 +301,7 @@ public struct HelperDescriptor: Codable, Equatable, Sendable {
         copy.networkPolicy = try networkPolicy.map(resolve)
         copy.disks = try disks.map { Disk(path: try resolve($0.path), readOnly: $0.readOnly) }
         copy.console = try console.map { Console(socket: try resolve($0.socket)) }
+        copy.lan = try lan.map { LAN(switchSocket: try resolve($0.switchSocket), bindSocket: try resolve($0.bindSocket), mac: $0.mac) }
         copy.macPlatform = try macPlatform.map { try $0.canonicalized(using: resolve) }
         // Resolving can lengthen a path (`/tmp` is `/private/tmp`), so the limits are checked on the result.
         try copy.validate()
