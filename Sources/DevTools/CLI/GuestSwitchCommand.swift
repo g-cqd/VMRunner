@@ -4,6 +4,7 @@ import Foundation
 /// `vmr guest switch`: the layer-2 switch of a lab network (ADR-0061).
 struct GuestSwitchCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
+        commandName: "switch",
         abstract: "Run a layer-2 switch for a lab network of guests (ADR-0061); stays in the foreground until stopped.",
         discussion: """
             Guests started with `vmr guest start --lan DIR --lan-mac MAC` add a second network card that talks to this switch, \

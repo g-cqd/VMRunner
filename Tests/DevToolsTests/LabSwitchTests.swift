@@ -119,6 +119,34 @@ struct LabSwitchTests {
         #expect(throws: HelperFailure.self) { try SandboxGrants(descriptor: descriptor, descriptorPath: nil, level: .standard) }
     }
 
+    // MARK: The command
+
+    /// Regression: a lint-driven refactor moved the command into its own type and, with no `commandName`, renamed it
+    /// `guest-switch-command`: `vmr guest switch`, which ADR-0061 and every lab script use, did not exist, and no unit test ran the CLI.
+    @Test
+    func theGuestSwitchCommandIsCalledSwitch() async throws {
+        let directory = URL(filePath: "/tmp/vmr-labcmd-\(UInt32.random(in: 0 ..< .max))")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let help = try await VMR.vmr(["guest", "--help"], in: directory)
+        #expect(help.output.contains("\n  switch "), "\(help.output)")
+        #expect(!help.output.contains("guest-switch-command"))
+        let switchHelp = try await VMR.vmr(["guest", "switch", "--help"], in: directory)
+        #expect(switchHelp.status == 0 && switchHelp.output.contains("--directory") && switchHelp.output.contains("--max-seconds"))
+    }
+
+    @Test
+    func theGuestSwitchCommandServesItsSocketAndStopsOnItsTimeLimit() async throws {
+        let directory = URL(filePath: "/tmp/vmr-labrun-\(UInt32.random(in: 0 ..< .max))")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let run = try await VMR.vmr(["guest", "switch", "--directory", directory.path, "--max-seconds", "2"], in: directory)
+        #expect(run.status == 0, "\(run.combined)")
+        #expect(run.output.contains("lab switch ended: 0 frames in"), "\(run.output)")
+        // the switch removed its socket on the way out
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: LabSwitch.socketName).path))
+    }
+
     // MARK: The switch over real sockets
 
     @Test
