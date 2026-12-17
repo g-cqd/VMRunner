@@ -25,7 +25,7 @@ let package = Package(
     platforms: [.macOS(.v26)],
     dependencies: [
         // Developer tooling only (DevTools and the `vmr` command line). The VMRunner app and its tests link neither.
-        .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2", traits: []),
+        .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.3", traits: []),
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
         // The MCP server's protocol (AgentBridge, so `vmr control mcp` only); without its HTTP trait. Brings in aemi and AemiJSON.
         .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.2", traits: []),
