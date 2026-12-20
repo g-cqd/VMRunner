@@ -105,6 +105,7 @@ struct VPNRequirementTests {
 @MainActor
 struct VPNMonitorLifecycleTests {
     @Test func publishesTheClassificationOfEachSnapshot() async throws {
+        guard #available(macOS 26.0, *) else { return }
         let (stream, feed) = AsyncStream.makeStream(of: [InterfaceSnapshot].self)
         let monitor = VPNMonitor(source: { stream })
         var states = Observations { monitor.state }.makeAsyncIterator()
@@ -122,6 +123,7 @@ struct VPNMonitorLifecycleTests {
     }
 
     @Test func stopReturnsToUnknownAndIgnoresLaterSnapshots() async throws {
+        guard #available(macOS 26.0, *) else { return }
         let (stream, feed) = AsyncStream.makeStream(of: [InterfaceSnapshot].self)
         let monitor = VPNMonitor(source: { stream })
         var states = Observations { monitor.state }.makeAsyncIterator()

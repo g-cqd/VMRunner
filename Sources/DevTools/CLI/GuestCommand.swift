@@ -191,13 +191,37 @@ struct GuestCommand: AsyncParsableCommand {
         func run() async throws {
             try await perform {
                 let result = try await GuestExec(
-                    socket: socket, command: command.joined(separator: " "), user: user, timeout: .seconds(timeout)
+                    socket: socket, command: Self.shellCommand(from: command), user: user, timeout: .seconds(timeout)
                 )
                 .run()
                 let shown = Self.displayed(Array(result.output.utf8), toTerminal: isatty(STDOUT_FILENO) == 1)
                 try FileHandle.standardOutput.write(contentsOf: Data(shown))
                 return result.status
             }
+        }
+
+        /// Builds the guest shell command line from post-`--` arguments.
+        ///
+        /// A single argument is passed verbatim so callers can hand a raw shell snippet (`-- "echo a; echo b"`).
+        /// Multiple arguments are POSIX-quoted whenever an argument is empty or contains shell metacharacters, so
+        /// `-- sh -c "ulimit -n 200000; /tmp/hold"` reaches the guest `sh -c` intact instead of splitting on `;`.
+        static func shellCommand(from arguments: [String]) -> String {
+            guard arguments.count > 1 else { return arguments.first ?? "" }
+            return arguments.map(Self.posixQuote).joined(separator: " ")
+        }
+
+        private static func posixQuote(_ argument: String) -> String {
+            guard !argument.isEmpty else { return "''" }
+            let needsQuotes = argument.unicodeScalars.contains { scalar in
+                let code = scalar.value
+                let safe =
+                    (code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x5A) || (code >= 0x61 && code <= 0x7A)
+                    || code == 0x2D || code == 0x2E || code == 0x2F || code == 0x3A || code == 0x3D || code == 0x5F
+                    || code == 0x40 || code == 0x2B || code == 0x2C
+                return !safe
+            }
+            guard needsQuotes else { return argument }
+            return "'\(argument.replacingOccurrences(of: "'", with: "'\"'\"'"))'"
         }
 
         /// What `exec` writes to standard output. On a terminal the guest's output passes through a fresh

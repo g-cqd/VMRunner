@@ -143,4 +143,17 @@ struct GuestCommandTests {
         #expect(GuestCommand.Exec.displayed(hostile, toTerminal: false) == hostile)
         #expect(GuestCommand.Exec.displayed(hostile, toTerminal: true) == Array("ok\u{1B}[1;31mred\u{1B}[0m\r\n".utf8))
     }
+
+    /// Multi-argument `exec` preserves each argv entry across the guest shell (`sh -c "a; b"` must not split on `;`),
+    /// while a single raw argument passes through verbatim so inline shell pipelines still work.
+    @Test
+    func execQuotesMultiArgCommandsWithoutBreakingSingleRawShellStrings() {
+        #expect(GuestCommand.Exec.shellCommand(from: ["echo a; echo b"]) == "echo a; echo b")
+        #expect(GuestCommand.Exec.shellCommand(from: ["uname", "-a"]) == "uname -a")
+        #expect(
+            GuestCommand.Exec.shellCommand(from: ["sh", "-c", "ulimit -n 200000; echo 'hi'"])
+                == "sh -c 'ulimit -n 200000; echo '\"'\"'hi'\"'\"''"
+        )
+        #expect(GuestCommand.Exec.shellCommand(from: ["printf", "", "x y"]) == "printf '' 'x y'")
+    }
 }
