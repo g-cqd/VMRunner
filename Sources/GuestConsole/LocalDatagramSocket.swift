@@ -25,9 +25,7 @@ package enum LocalDatagramSocket {
                 clamping: bufferSize.multipliedReportingOverflow(by: 4).overflow ? bufferSize : bufferSize * 4)
             applyLargestBuffer(descriptor: descriptor, option: SO_SNDBUF, target: sendTarget)
             applyLargestBuffer(descriptor: descriptor, option: SO_RCVBUF, target: receiveTarget)
-            let bound = try unsafe ConsoleSocket.withAddress(path) { address, length in unsafe Darwin.bind(descriptor, address, length) }
-            guard bound == 0 else { throw ConsoleError.system(call: "bind", code: errno) }
-            guard unsafe chmod(path, 0o600) == 0 else { throw ConsoleError.system(call: "chmod", code: errno) }
+            try ConsoleSocket.bindPrivate(descriptor, to: path)
             if let peer {
                 let connected = try unsafe ConsoleSocket.withAddress(peer) { address, length in
                     unsafe Darwin.connect(descriptor, address, length)

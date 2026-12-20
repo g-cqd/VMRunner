@@ -171,10 +171,8 @@ package enum ConsoleSocket {
             throw ConsoleError.system(call: "fcntl", code: code)
         }
         do {
-            let bound = try bind(descriptor, to: path)
-            guard bound == 0 else { throw ConsoleError.system(call: "bind", code: errno) }
             // The directory is private, so nobody can reach the socket before this lands.
-            guard unsafe chmod(path, 0o600) == 0 else { throw ConsoleError.system(call: "chmod", code: errno) }
+            try bindPrivate(descriptor, to: path)
             guard Darwin.listen(descriptor, 4) == 0 else { throw ConsoleError.system(call: "listen", code: errno) }
             var status = stat()
             guard unsafe lstat(path, &status) == 0 else { throw ConsoleError.system(call: "lstat", code: errno) }
@@ -184,6 +182,13 @@ package enum ConsoleSocket {
             _ = unsafe unlink(path)
             throw error
         }
+    }
+
+    /// Binds `descriptor` to `path` and restricts its permissions to mode `0600`.
+    package static func bindPrivate(_ descriptor: Int32, to path: String) throws {
+        let bound = try bind(descriptor, to: path)
+        guard bound == 0 else { throw ConsoleError.system(call: "bind", code: errno) }
+        guard unsafe chmod(path, 0o600) == 0 else { throw ConsoleError.system(call: "chmod", code: errno) }
     }
 
     /// Removes the socket at `path` when it is still the one identified by `identity`.
