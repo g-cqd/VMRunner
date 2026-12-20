@@ -181,7 +181,7 @@ struct ConsoleSessionTests {
         ) {
             try session(transport).run("sleep 99", timeout: .seconds(2))
         }
-        #expect(transport.written.last == [0x03])
+        #expect(transport.written.suffix(2) == [[0x03], [0x0A]])
         #expect(transport.clock >= .seconds(2))
     }
 

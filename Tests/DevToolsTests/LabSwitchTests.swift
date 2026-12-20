@@ -195,6 +195,62 @@ struct LabSwitchTests {
         server.cancel()
     }
 
+    @Test
+    func oversizedBufferTargetStepsDownInsteadOfLeavingTinyDefault() throws {
+        let directory = URL(filePath: "/tmp/vmr-buf-test-\(UInt32.random(in: 0 ..< .max))")
+        try LabSwitch.preparePrivateDirectory(directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appending(path: "big.sock").path
+        // 64 MiB exceeds macOS kern.ipc.maxsockbuf; stepping down must still raise SO_RCVBUF well above the 2 KiB default.
+        let descriptor = try LocalDatagramSocket.bound(at: path, bufferSize: 64 << 20)
+        defer {
+            Darwin.close(descriptor)
+            _ = unsafe unlink(path)
+        }
+        var actualReceive: Int32 = 0
+        var length = socklen_t(MemoryLayout<Int32>.size)
+        let status = unsafe getsockopt(descriptor, SOL_SOCKET, SO_RCVBUF, &actualReceive, &length)
+        #expect(status == 0)
+        #expect(actualReceive >= 262_144, "expected stepped-down SO_RCVBUF >= 256 KiB, got \(actualReceive)")
+    }
+
+    @Test
+    func aStalledPeerDropsFramesWithoutBlockingOtherPortsOnTheSwitch() async throws {
+        let directory = URL(filePath: "/tmp/vmr-burst-test-\(UInt32.random(in: 0 ..< .max))")
+        try LabSwitch.preparePrivateDirectory(directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let socketPath = directory.appending(path: LabSwitch.socketName).path
+        let ready = AsyncStream<Void>.makeStream()
+        let server = Task.detached {
+            try LabSwitch(socketPath: socketPath, maximumSeconds: 10).run { ready.continuation.yield() }
+        }
+        var iterator = ready.stream.makeAsyncIterator()
+        _ = await iterator.next()
+
+        let sender = try LocalDatagramEndpoint(path: directory.appending(path: "sender.sock").path, switchPath: socketPath)
+        let stalled = try LocalDatagramEndpoint(path: directory.appending(path: "stalled.sock").path, switchPath: socketPath)
+        let healthy = try LocalDatagramEndpoint(path: directory.appending(path: "healthy.sock").path, switchPath: socketPath)
+        defer {
+            for endpoint in [sender, stalled, healthy] { endpoint.close() }
+        }
+
+        let macSender: [UInt8] = [0x02, 0, 0, 0, 0, 1]
+        let macStalled: [UInt8] = [0x02, 0, 0, 0, 0, 2]
+        let macHealthy: [UInt8] = [0x02, 0, 0, 0, 0, 3]
+        // Teach the switch every port's MAC address.
+        stalled.send(Self.frame(to: [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], from: macStalled, payload: "hi"))
+        healthy.send(Self.frame(to: [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], from: macHealthy, payload: "hi"))
+        _ = healthy.receive(timeout: 2)
+        // Flood the stalled peer (which never calls recv) with 1,500-byte frames to saturate its receive buffer.
+        let bigPayload = String(repeating: "A", count: 1400)
+        let floodFrame = Self.frame(to: macStalled, from: macSender, payload: bigPayload)
+        for _ in 0..<2_000 { sender.send(floodFrame) }
+        // Immediately send to the healthy peer: the switch must not be blocked on the stalled peer.
+        sender.send(Self.frame(to: macHealthy, from: macSender, payload: "still-alive"))
+        #expect(healthy.receive(timeout: 3).map { Array($0.suffix(11)) } == Array("still-alive".utf8))
+        server.cancel()
+    }
+
     private static func frame(to destination: [UInt8], from source: [UInt8], payload: String) -> [UInt8] {
         destination + source + [0x08, 0x00] + Array(payload.utf8)
     }

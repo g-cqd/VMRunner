@@ -229,12 +229,13 @@ struct MachineRun {
             let compressed = try await SnapshotAndMemorySPI.saveState(of: machine, to: URL(filePath: path))
             emitter.emit(.stopped, message: compressed ? "saved compressed" : "saved")
         case .stopRequested:
+            // Graceful ACPI/button request has 3 s (fitting inside `vmr guest stop`'s 5 s SIGTERM grace window)
+            // before forcing `machine.stop()` so `vmr guest stop` completes cleanly without SIGKILL.
             if (try? machine.requestStop()) == nil {
                 try? await machine.stop()
             } else {
-                // Allow up to 15 s for graceful guest shutdown before forcing stop.
                 let force = Task { @MainActor in
-                    guard (try? await Task.sleep(for: .seconds(15))) != nil else { return }
+                    guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
                     try? await machine.stop()
                 }
                 _ = await delegate.firstOutcome()

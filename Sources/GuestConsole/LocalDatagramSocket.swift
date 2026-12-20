@@ -5,8 +5,12 @@ import Foundation
 /// A datagram socket keeps message boundaries, which is what an Ethernet frame needs, and a bound-and-connected one is the
 /// shape `VZFileHandleNetworkDeviceAttachment` takes besides a socket pair.
 package enum LocalDatagramSocket {
-    /// A socket bound at `path`, optionally connected to `peer`, with a send buffer of `bufferSize` bytes and a receive
-    /// buffer four times that (the framework asks for at least double).
+    /// A socket bound at `path`, optionally connected to `peer`, sized up to `bufferSize` for sends and up to four times that
+    /// for receives (the framework asks for at least double).
+    ///
+    /// macOS refuses `setsockopt(SO_SNDBUF / SO_RCVBUF)` above `kern.ipc.maxsockbuf` with `ENOBUFS` and leaves the small
+    /// `AF_UNIX` default untouched; we therefore step down by halves from the requested target until the kernel accepts the
+    /// largest buffer it permits.
     ///
     /// Only this user's own stale socket at `path` is replaced; anything else in the way is an error, so a typo cannot delete a
     /// file. The socket is made private (mode 0600). The caller owns the descriptor.
@@ -16,12 +20,11 @@ package enum LocalDatagramSocket {
         guard descriptor >= 0 else { throw ConsoleError.system(call: "socket", code: errno) }
         do {
             guard ConsoleSocket.prepare(descriptor, nonBlocking: false) else { throw ConsoleError.system(call: "fcntl", code: errno) }
-            var send = Int32(clamping: bufferSize)
-            var receive = Int32(clamping: bufferSize.multipliedReportingOverflow(by: 4).overflow ? bufferSize : bufferSize * 4)
-            let size = socklen_t(MemoryLayout<Int32>.size)
-            // Each call reads one Int32 from the stack.
-            _ = unsafe setsockopt(descriptor, SOL_SOCKET, SO_SNDBUF, &send, size)
-            _ = unsafe setsockopt(descriptor, SOL_SOCKET, SO_RCVBUF, &receive, size)
+            let sendTarget = Int32(clamping: bufferSize)
+            let receiveTarget = Int32(
+                clamping: bufferSize.multipliedReportingOverflow(by: 4).overflow ? bufferSize : bufferSize * 4)
+            applyLargestBuffer(descriptor: descriptor, option: SO_SNDBUF, target: sendTarget)
+            applyLargestBuffer(descriptor: descriptor, option: SO_RCVBUF, target: receiveTarget)
             let bound = try unsafe ConsoleSocket.withAddress(path) { address, length in unsafe Darwin.bind(descriptor, address, length) }
             guard bound == 0 else { throw ConsoleError.system(call: "bind", code: errno) }
             guard unsafe chmod(path, 0o600) == 0 else { throw ConsoleError.system(call: "chmod", code: errno) }
@@ -36,6 +39,16 @@ package enum LocalDatagramSocket {
             close(descriptor)
             _ = unsafe unlink(path)
             throw error
+        }
+    }
+
+    private static func applyLargestBuffer(descriptor: Int32, option: Int32, target: Int32) {
+        let size = socklen_t(MemoryLayout<Int32>.size)
+        var current = target
+        while current >= 65_536 {
+            // Reads one Int32 from the stack.
+            if unsafe setsockopt(descriptor, SOL_SOCKET, option, &current, size) == 0 { return }
+            current /= 2
         }
     }
 

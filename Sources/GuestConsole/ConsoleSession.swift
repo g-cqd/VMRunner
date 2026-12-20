@@ -194,7 +194,9 @@ public final class ConsoleSession {
         while true {
             let now = transport.uptime
             guard now < deadline else {
+                // Send Ctrl-C followed by newline so the guest shell aborts the stuck foreground job and emits a fresh prompt.
                 try? transport.write([0x03])
+                try? transport.write([0x0A])
                 throw ConsoleError.timedOut(
                     waitingFor: "the command to finish", tail: Self.excerpt(scanner.received.suffix(Self.excerptBytes)))
             }

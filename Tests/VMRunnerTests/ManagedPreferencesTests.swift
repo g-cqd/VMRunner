@@ -129,6 +129,7 @@ struct ManagedPreferencesTests {
         #expect(ManagedPreferences(forcedValue: { _ in nil }).clamp(config) == config, "nothing forced changes nothing")
     }
 
+    @MainActor
     @Test func theEmptySpecSaysWhenTheOrganisationTurnedProvisioningOff() {
         #expect(ProvisioningSection.emptyNote(in: forced(["AllowProvisioning": false])) == "Your organisation turned provisioning off.")
         #expect(

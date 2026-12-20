@@ -4,17 +4,33 @@ import Foundation
 /// signature, read the effective entitlements back and compare them with what was asked for.
 enum BuildTools {
     /// Runs `swift build <arguments>` with its output inherited, then asks it where the products went.
+    ///
+    /// When `arguments` asks for `arm64e`, the Xcode toolchain is invoked through `/usr/bin/xcrun --toolchain default`
+    /// because standalone Swift.org toolchains ship only `arm64`/`x86_64` stdlib modules and cannot compile `arm64e`.
     static func build(_ arguments: [String]) async throws -> URL {
+        let (executable, prefix) = swiftInvocation(for: arguments)
         let build = try await ProcessRunner.run(
-            CommandSpec(executable: "swift", arguments: ["build", GateSteps.resolvedOnly] + arguments), output: .inherit)
+            CommandSpec(executable: executable, arguments: prefix + ["build", GateSteps.resolvedOnly] + arguments), output: .inherit)
         guard build.succeeded else { throw ToolError("swift build failed", status: build.status) }
 
         let path = try await ProcessRunner.run(
-            CommandSpec(executable: "swift", arguments: ["build", GateSteps.resolvedOnly] + arguments + ["--show-bin-path"]))
+            CommandSpec(
+                executable: executable,
+                arguments: prefix + ["build", GateSteps.resolvedOnly] + arguments + ["--show-bin-path"]))
         guard path.succeeded, let line = path.standardOutput.split(whereSeparator: \.isNewline).last else {
             throw ToolError("swift build --show-bin-path failed: \(path.standardError)")
         }
         return URL(fileURLWithPath: String(line))
+    }
+
+    private static func swiftInvocation(for arguments: [String]) -> (executable: String, prefix: [String]) {
+        if let index = arguments.firstIndex(of: "--arch"),
+            arguments.indices.contains(index + 1),
+            arguments[index + 1] == "arm64e"
+        {
+            return ("/usr/bin/xcrun", ["--toolchain", "default", "swift"])
+        }
+        return ("swift", [])
     }
 
     /// Copies `binary` and `infoPlist` into a fresh bundle at `bundle`, which is `Contents/MacOS/<executable>` and

@@ -111,10 +111,11 @@ struct LabSwitch {
 
     private static func send(_ frame: [UInt8], count: Int, to peer: Peer, on descriptor: Int32, statistics: inout Statistics) {
         var address = peer.address
+        // Non-blocking send: a stalled peer drops the frame immediately instead of blocking the switch loop.
         let sent = frame.withUnsafeBytes { bytes in
             withUnsafePointer(to: &address) { pointer in
                 unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
-                    unsafe sendto(descriptor, bytes.baseAddress, count, 0, target, peer.length)
+                    unsafe sendto(descriptor, bytes.baseAddress, count, MSG_DONTWAIT, target, peer.length)
                 }
             }
         }
