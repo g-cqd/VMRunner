@@ -29,7 +29,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
         // The MCP server's protocol (AgentBridge, so `vmr control mcp` only); without its HTTP trait. Brings in aemi and AemiJSON.
         .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.2", traits: []),
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.8"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.9"),
         .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.9"),
         // Debounces settings writes in the app; also brings in swift-collections.
         .package(url: "https://github.com/apple/swift-async-algorithms.git", exact: "1.1.7"),
