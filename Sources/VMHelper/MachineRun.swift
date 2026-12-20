@@ -229,14 +229,16 @@ struct MachineRun {
             let compressed = try await SnapshotAndMemorySPI.saveState(of: machine, to: URL(filePath: path))
             emitter.emit(.stopped, message: compressed ? "saved compressed" : "saved")
         case .stopRequested:
-            // Graceful ACPI/button request has 3 s (fitting inside `vmr guest stop`'s 5 s SIGTERM grace window)
-            // before forcing `machine.stop()` so `vmr guest stop` completes cleanly without SIGKILL.
+            // Graceful ACPI/button request has 2 s (fitting inside `vmr guest stop`'s 5 s SIGTERM grace window)
+            // before forcing `machine.stop()` and resuming the delegate wait (`machine.stop()` does not fire
+            // `guestDidStop(_:)`, so `force` must also wake `firstOutcome()`).
             if (try? machine.requestStop()) == nil {
                 try? await machine.stop()
             } else {
                 let force = Task { @MainActor in
-                    guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+                    guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
                     try? await machine.stop()
+                    delegate.finish(.stopRequested)
                 }
                 _ = await delegate.firstOutcome()
                 force.cancel()
