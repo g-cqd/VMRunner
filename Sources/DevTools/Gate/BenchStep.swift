@@ -40,7 +40,8 @@ enum BenchRun {
         try await context.run(
             "env",
             [
-                "VMR_BENCH_OUTPUT=\(results.path)", "swift", "test", GateSteps.resolvedOnly, "-c", "release", "-Xswiftc", "-enable-testing",
+                "AEMI_BENCH_OUTPUT=\(results.path)", "VMR_BENCH_OUTPUT=\(results.path)",
+                "swift", "test", GateSteps.resolvedOnly, "-c", "release", "-Xswiftc", "-enable-testing",
                 "--scratch-path", scratch, "--no-parallel", "--filter", filter,
             ])
         guard FileManager.default.fileExists(atPath: results.path) else {

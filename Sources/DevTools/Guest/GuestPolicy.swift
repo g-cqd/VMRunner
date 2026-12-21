@@ -30,10 +30,11 @@ struct GuestPolicy {
 
         let clock = ContinuousClock()
         let deadline = clock.now + timeout
-        while clock.now < deadline {
+        while true {
             if let answer = GuestLogReader(file: scratch.logFile).events(after: mark).first(where: { $0.event == .policy }) {
                 return Answer(applied: answer.check == "applied", message: answer.message ?? "")
             }
+            guard clock.now < deadline else { break }
             guard GuestProcess.isLive(record) else { throw ToolError("the helper (pid \(record.pid)) ended before it answered") }
             try await Task.sleep(for: .milliseconds(50))
         }
