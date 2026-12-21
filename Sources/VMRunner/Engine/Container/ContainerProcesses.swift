@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// The parts of one runner process that can be reached from any thread: the stop request, the signals and the question
 /// whether it still runs. The registry holds one per live runner so the app can end them when it quits, even while the main
@@ -8,7 +8,7 @@ final class RunnerHandle: Sendable {
     let process: Process
     /// The write end of the runner's standard input, until it is closed. Non-blocking, and a write to a runner that is gone
     /// returns an error instead of raising SIGPIPE.
-    private let stdin: Mutex<FileHandle?>
+    private let stdin: Lock<FileHandle?>
     private let ledger: DescriptorLedger
 
     /// Makes `stdin` non-blocking: the runner may never read it, and a full pipe must not block the app. Closing it is counted in
@@ -19,7 +19,7 @@ final class RunnerHandle: Sendable {
             fcntl(stdin.fileDescriptor, F_SETNOSIGPIPE, 1) == 0
         else { return nil }
         self.process = process
-        self.stdin = Mutex(stdin)
+        self.stdin = Lock(stdin)
         self.ledger = ledger
     }
 
@@ -65,7 +65,7 @@ final class RunnerHandle: Sendable {
 final class ContainerProcesses: Sendable {
     static let shared = ContainerProcesses()
 
-    private let live = Mutex<[ObjectIdentifier: RunnerHandle]>([:])
+    private let live = Lock<[ObjectIdentifier: RunnerHandle]>([:])
 
     var liveCount: Int { live.withLock { $0.count } }  // @dw:accept:this referenced-only-by-tests -- a test reads it
 

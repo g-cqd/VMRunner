@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import RegexBuilder
-import Synchronization
 
 /// The figures a gate run collects for the job summary: test counts per step, the coverage and the analyzer findings.
 ///
@@ -20,7 +20,7 @@ final class GateFacts: Sendable {
         var findings: [AnalyzerTool: Int] = [:]
     }
 
-    private let state = Mutex(Snapshot())
+    private let state = Lock(Snapshot())
 
     var snapshot: Snapshot { state.withLock { $0 } }
 

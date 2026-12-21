@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import GuestConsole
-import Synchronization
 
 /// A console served by the real bridge, with a fake guest behind it: a getty that takes any user name, then a shell that
 /// understands the exec protocol's line (`echo MARK_S_<n>; <command>; echo MARK_E_<n>_$?`) and answers a few commands.
@@ -13,7 +13,7 @@ final class FakeGuestConsole: Sendable {
     private let guestDescriptor: Int32
 
     private final class Stop: Sendable {
-        let requested = Mutex(false)
+        let requested = Lock(false)
     }
 
     /// Commands the fake shell knows: its output and exit status. Any other command prints "not found" and exits 127.

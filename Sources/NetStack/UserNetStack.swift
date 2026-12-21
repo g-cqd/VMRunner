@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 package import NetPolicy
-import Synchronization
 
 // DESIGN NOTE: the user-mode network stack
 //
@@ -79,7 +79,7 @@ private final class ExitSignal: Sendable {
         var waiters: [CheckedContinuation<Void, Never>] = []
     }
 
-    private let state = Mutex(State())
+    private let state = Lock(State())
 
     func signal() {
         let waiters = state.withLock { current -> [CheckedContinuation<Void, Never>] in
@@ -118,19 +118,19 @@ package final class UserNetStack: Sendable {
     package let vpnChanges: AsyncStream<GuestVPNState>
     let config: UserNetConfig
 
-    private let lifecycle = Mutex(Lifecycle.ready)
+    private let lifecycle = Lock(Lifecycle.ready)
     private let shared = UserNetSharedState()
     private let inbox: UserNetInbox
     private let handle: KQueueHandle
     private let hostDescriptor: Int32
-    private let policy: Mutex<NetworkPolicy>
+    private let policy: Lock<NetworkPolicy>
     private let resolver: any HostNameResolver
     private let logger: any UserNetLogger
     private let pathChanges: @Sendable () -> AsyncStream<Void>
     private let flowContinuation: AsyncStream<FlowEvent>.Continuation
     private let vpnContinuation: AsyncStream<GuestVPNState>.Continuation
     private let exitSignal = ExitSignal()
-    private let pathWatcher = Mutex<Task<Void, Never>?>(nil)
+    private let pathWatcher = Lock<Task<Void, Never>?>(nil)
 
     /// What happens to open flows when the host's network path changes.
     let pathChangeAction: ExistingFlowAction
@@ -144,7 +144,7 @@ package final class UserNetStack: Sendable {
         self.hostDescriptor = hostDescriptor
         self.handle = handle
         self.config = config
-        self.policy = Mutex(policy)
+        self.policy = Lock(policy)
         self.resolver = resolver
         self.logger = logger
         self.pathChangeAction = pathChangeAction

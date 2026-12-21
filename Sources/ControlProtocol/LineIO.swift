@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import GuestConsole
-import Synchronization
 
 /// What reading one request line came to.
 enum LineRead: Equatable, Sendable {
@@ -87,10 +87,10 @@ func withDeadline<T: Sendable>(
 
 /// Resumes a continuation with the first answer it is given and ignores the others.
 private final class FirstAnswer<T: Sendable>: Sendable {
-    private let continuation: Mutex<CheckedContinuation<T?, Never>?>
+    private let continuation: Lock<CheckedContinuation<T?, Never>?>
 
     init(_ continuation: CheckedContinuation<T?, Never>) {
-        self.continuation = Mutex(Optional(continuation))
+        self.continuation = Lock(Optional(continuation))
     }
 
     func resume(_ value: T?) {

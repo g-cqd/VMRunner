@@ -1,6 +1,6 @@
+import AemiKernel
 public import Foundation
 import GuestConsole
-import Synchronization
 
 /// Why a client call failed.
 public enum ControlClientError: Error, Equatable, Sendable, CustomStringConvertible {
@@ -68,12 +68,12 @@ public final class ControlClient: Sendable {
     /// for an answer, so a slow start is answered rather than abandoned.
     public let timeoutMilliseconds: Int32
     /// What has been read and not yet returned: the rest of a read that held more than one answer.
-    private let pending: Mutex<LineBuffer>
+    private let pending: Lock<LineBuffer>
 
     public init(descriptor: Int32, timeoutMilliseconds: Int32 = 125_000, answerBytes: Int = ControlClient.defaultAnswerBytes) {
         self.descriptor = descriptor
         self.timeoutMilliseconds = timeoutMilliseconds
-        pending = Mutex(LineBuffer(limit: answerBytes))
+        pending = Lock(LineBuffer(limit: answerBytes))
     }
 
     /// Connects to the service's socket.

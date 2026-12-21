@@ -1,6 +1,6 @@
+import AemiKernel
 import Darwin
 import Foundation
-import Synchronization
 import os
 
 /// Which file an open descriptor is: two descriptors of the same file have the same identity.
@@ -104,7 +104,7 @@ final class ContainerOutputFile: Sendable {
     private let limit: Int
     private let pendingLimit: Int
     private let queue: DispatchQueue  // swiftlint:disable:this no_dispatch_queue
-    private let state = Mutex(State())
+    private let state = Lock(State())
 
     /// `queue` runs the drains one at a time; by default the queue every file shares. A test passes a queue it holds back to
     /// decide when the drains run.

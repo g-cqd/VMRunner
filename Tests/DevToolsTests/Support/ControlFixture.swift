@@ -1,6 +1,6 @@
+import AemiKernel
 import ControlProtocol
 import Foundation
-import Synchronization
 
 /// A control service for the end-to-end tests of `vmr control`: the library's own listener on a socket in a short private
 /// folder under `/tmp`, its token store in the same folder, and machines held in memory. Nothing of the app runs and no
@@ -43,9 +43,9 @@ struct ControlFixture: Sendable {
 
 /// Machines held in memory: the list the service reports, and every start and stop it was asked for.
 final class MemoryMachines: ControlMachines {
-    private let state: Mutex<(list: [ControlMachine], requests: [String])>
+    private let state: Lock<(list: [ControlMachine], requests: [String])>
 
-    init(_ list: [ControlMachine]) { state = Mutex((list, [])) }
+    init(_ list: [ControlMachine]) { state = Lock((list, [])) }
 
     /// The requests made, oldest first: `start <id>`, `stop <id>`, `stop <id> force`, `log <id>`, `screenshot <id>`.
     var requests: [String] { state.withLock { $0.requests } }

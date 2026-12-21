@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// What one read from a console transport produced.
 public enum TransportRead: Equatable, Sendable {
@@ -27,7 +27,7 @@ public final class SocketTransport: ConsoleTransport {
 
     private let descriptor: Int32
     private let origin = ContinuousClock.now
-    private let open = Mutex(true)
+    private let open = Lock(true)
 
     /// Connects to the console at `path`.
     public static func connect(to path: String) throws -> SocketTransport {

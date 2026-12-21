@@ -1,7 +1,7 @@
+import AemiKernel
 import Darwin
 import Dispatch
 import Foundation
-import Synchronization
 
 /// Something that can be held back and let go again, in balance: a reader of a pipe.
 protocol Pausable: AnyObject, Sendable {
@@ -24,7 +24,7 @@ final class OutputBacklog: Sendable {
         var closed = false
     }
 
-    private let state = Mutex(State())
+    private let state = Lock(State())
 
     /// The bytes queued and not applied yet.
     var queuedBytes: Int { state.withLock { $0.queued } }

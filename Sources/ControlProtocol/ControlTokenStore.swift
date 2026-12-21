@@ -1,5 +1,5 @@
+import AemiKernel
 public import Foundation
-import Synchronization
 
 /// Why a token could not be made, revoked or read.
 public enum ControlTokenError: LocalizedError, Equatable, Sendable {
@@ -29,7 +29,7 @@ public final class ControlTokenStore: Sendable {
     public static let maximumNameLength = 64
 
     public let file: URL
-    private let tokens: Mutex<[ControlToken]>
+    private let tokens: Lock<[ControlToken]>
 
     /// Reads `file`. A missing file is an empty list; a file that does not decode is refused, not replaced.
     public init(file: URL) throws {
@@ -42,7 +42,7 @@ public final class ControlTokenStore: Sendable {
                 throw ControlTokenError.unreadable(path: file.path)
             }
         }
-        tokens = Mutex(stored)
+        tokens = Lock(stored)
     }
 
     /// Every token, oldest first.

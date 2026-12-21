@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Turns the signals that would end the process into a byte on a pipe while it is active, so a loop that polls
 /// ``descriptor`` ends on its own path and the terminal is put back before the process exits.
@@ -22,7 +22,7 @@ final class SignalWatch {
     /// Whether the pipe may still be written. A handler checks it and writes under the lock, and ``stop()`` closes it under
     /// the lock before closing the pipe, so no handler writes to a closed descriptor.
     private final class Gate: Sendable {
-        let isOpen = Mutex(true)
+        let isOpen = Lock(true)
     }
 
     /// Nil when the pipe cannot be made; the caller then goes on without a watch.

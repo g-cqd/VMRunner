@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import NetPolicy
-import Synchronization
 import Testing
 
 @testable import NetStack
@@ -242,7 +242,7 @@ final class ManualClock: Clock, @unchecked Sendable {  // all state behind `time
         static func < (lhs: Self, rhs: Self) -> Bool { lhs.offset < rhs.offset }
     }
 
-    private let time = Mutex(Duration.zero)
+    private let time = Lock(Duration.zero)
 
     var now: Instant { Instant(offset: time.withLock { $0 }) }
     var minimumResolution: Duration { .nanoseconds(1) }

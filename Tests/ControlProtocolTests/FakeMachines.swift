@@ -1,6 +1,6 @@
+import AemiKernel
 import ControlProtocol
 import Foundation
-import Synchronization
 import TestKit
 import Testing
 
@@ -8,7 +8,7 @@ import Testing
 /// `startGate` when set. A log read answers `logOutcome`, or a short text of the machine when none is given; a screenshot
 /// answers `screenshotOutcome`, or a small picture of the machine asked for.
 final class FakeMachines: ControlMachines {
-    private let list: Mutex<[ControlMachine]>
+    private let list: Lock<[ControlMachine]>
     let calls = AsyncEventProbe<String>()
     let startGate: AsyncGate?
     let startOutcome: ControlOutcome
@@ -19,7 +19,7 @@ final class FakeMachines: ControlMachines {
         _ machines: [ControlMachine], startGate: AsyncGate? = nil, startOutcome: ControlOutcome = .done(.running),
         logOutcome: ControlLogOutcome? = nil, screenshotOutcome: ControlScreenshotOutcome? = nil
     ) {
-        list = Mutex(machines)
+        list = Lock(machines)
         self.startGate = startGate
         self.startOutcome = startOutcome
         self.logOutcome = logOutcome

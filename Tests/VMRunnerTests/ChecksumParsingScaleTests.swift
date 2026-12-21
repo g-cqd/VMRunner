@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 import TestKit
 import Testing
 
@@ -106,7 +106,7 @@ struct ChecksumParsingScaleTests {
 
 /// Trusts every checksum file and notes whether the work of `resolve` ran on the main thread.
 private final class ThreadRecordingTrust: ChecksumTrust {
-    let observations = Mutex<[Bool]>([])
+    let observations = Lock<[Bool]>([])
 
     func vouch(for checksumFile: Data, at checksumURL: URL, image imageURL: URL, now: Date, fetch: SmallFetch) async throws
         -> VouchedChecksum

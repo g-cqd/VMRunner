@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 import VMHelperCore
 
 /// How the helper is launched under an engine: the program to run, the arguments that come before the helper's own, and the
@@ -200,7 +200,7 @@ extension Duration {
 
 /// The lines of a launch's output, each with the moment it arrived. Two tasks (standard output and standard error) write.
 private final class LineRecorder: Sendable {
-    private let lines = Mutex<[(text: String, at: ContinuousClock.Instant)]>([])
+    private let lines = Lock<[(text: String, at: ContinuousClock.Instant)]>([])
 
     func record(_ line: String) {
         lines.withLock { $0.append((line, ContinuousClock.now)) }

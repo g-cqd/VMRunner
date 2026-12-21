@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 @testable import NetStack
 
@@ -91,8 +91,8 @@ final class LoopbackServer: Sendable {
     }
 
     private final class State: Sendable {
-        let accepted = Mutex(0)
-        let received = Mutex<[UInt8]>([])
+        let accepted = Lock(0)
+        let received = Lock<[UInt8]>([])
     }
 
     let port: UInt16
@@ -152,7 +152,7 @@ final class LoopbackServer: Sendable {
 final class LoopbackUDPServer: Sendable {
     let port: UInt16
     private final class Counter: Sendable {
-        let value = Mutex(0)
+        let value = Lock(0)
     }
 
     private let descriptor: Int32

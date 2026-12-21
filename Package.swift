@@ -28,9 +28,9 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.3", traits: []),
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
         // The MCP server's protocol (AgentBridge, so `vmr control mcp` only); without its HTTP trait. Brings in aemi and AemiJSON.
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.5", traits: []),
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.13"),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.9"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.7", traits: []),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.14"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.12"),
         // Debounces settings writes in the app; also brings in swift-collections.
         .package(url: "https://github.com/apple/swift-async-algorithms.git", exact: "1.1.7"),
         // HeapModule backs TestKit's TestClock sleeper queue.
@@ -224,3 +224,17 @@ let package = Package(
     ],
     swiftLanguageModes: [.v6]
 )
+
+for target in package.targets
+where [
+    "ControlProtocol", "ControlProtocolTests", "DevTools", "DevToolsTests", "GuestConsole", "GuestConsoleTests", "NetStack",
+    "NetStackTests", "VMRunner", "VMRunnerTests",
+].contains(target.name) {
+    if !target.dependencies.contains(where: {
+        if case .productItem(name: "AemiKernel", _, _, _) = $0 { return true }
+        if case .productItem(name: "Aemi", _, _, _) = $0 { return true }
+        return false
+    }) {
+        targetarget.dependencies.append(.product(name: "AemiKernel", package: "Aemi"))
+    }
+}

@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Who runs a blocking lookup, decided under ``ResolverWorkers``'s lock: a new worker while fewer than `maximumWorkers` run, a
 /// running worker later while fewer than `maximumQueued` wait, nobody otherwise.
@@ -58,7 +58,7 @@ final class ResolverWorkers: Sendable {
         let deadline: ContinuousClock.Instant
     }
 
-    private let queue: Mutex<ResolverQueue<Entry>>
+    private let queue: Lock<ResolverQueue<Entry>>
     private let maximumWait: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
 
@@ -67,7 +67,7 @@ final class ResolverWorkers: Sendable {
         maximumWorkers: Int, maximumQueued: Int, maximumWait: Duration,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
-        queue = Mutex(ResolverQueue(maximumWorkers: maximumWorkers, maximumQueued: maximumQueued))
+        queue = Lock(ResolverQueue(maximumWorkers: maximumWorkers, maximumQueued: maximumQueued))
         self.maximumWait = maximumWait
         self.now = now
     }

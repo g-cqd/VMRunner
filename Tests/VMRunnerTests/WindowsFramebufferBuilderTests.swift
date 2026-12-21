@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import PrivateInterfaces
-import Synchronization
 import Testing
 import Virtualization
 
@@ -22,7 +22,7 @@ struct WindowsFramebufferBuilderTests {
         let bundle = try bundle(in: directory)
         let media = try WindowsBootMedia.prepareSynchronously(in: bundle)
         let source = WindowsDisplaySession(variables: media.variables, token: media.token)
-        let calls = Mutex(0)
+        let calls = Lock(0)
         let settings = WindowsStartSettings(
             decision: .allowed,
             applyPerformanceMonitoring: { _ in
@@ -62,7 +62,7 @@ struct WindowsFramebufferBuilderTests {
         for decision in [
             PrivateCapabilityPolicy.Decision.allowed, .denied(.killSwitch), .denied(.managedKey), .denied(.profile(.hardened)),
         ] {
-            let calls = Mutex(0)
+            let calls = Lock(0)
             let settings = WindowsStartSettings(
                 decision: decision,
                 applyPerformanceMonitoring: { _ in

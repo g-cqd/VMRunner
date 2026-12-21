@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 @testable import GuestConsole
 
@@ -25,7 +25,7 @@ enum TerminalShell {
 /// A fake guest: a getty that takes any user name, then a shell that answers exec lines through `TerminalShell`, on one thread.
 final class ShellEmulator: Sendable {
     private final class Flag: Sendable {
-        let raised = Mutex(false)
+        let raised = Lock(false)
     }
 
     private let stopRequested = Flag()

@@ -1,11 +1,11 @@
+import AemiKernel
 import Foundation
 import NetPolicy
-import Synchronization
 
 /// State the loop thread publishes for readers on other threads.
 final class UserNetSharedState: Sendable {
-    let stats = Mutex(UserNetStats())
-    let vpnState = Mutex(GuestVPNState.none)
+    let stats = Lock(UserNetStats())
+    let vpnState = Lock(GuestVPNState.none)
 }
 
 /// The I/O shell's event loop. Runs on one dedicated thread that owns the core, every host socket, and the guest

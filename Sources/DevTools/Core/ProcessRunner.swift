@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import Subprocess
-import Synchronization
 
 #if canImport(System)
     import System
@@ -145,7 +145,7 @@ enum ProcessRunner {
 
 /// Set by the timer when the time limit passes.
 private final class Expiry: Sendable {
-    private let fired = Mutex(false)
+    private let fired = Lock(false)
 
     var hasFired: Bool { fired.withLock { $0 } }
 

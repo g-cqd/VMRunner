@@ -1,11 +1,11 @@
+import AemiKernel
 import Darwin
 import Foundation
-import Synchronization
 
 /// How many descriptors a run holds open: each end of each pipe is counted when it is opened and when it is closed. A test reads
 /// it to see that a run leaves none behind; the system's own table cannot say that while other suites open files.
 final class DescriptorLedger: Sendable {
-    private let open = Mutex(0)
+    private let open = Lock(0)
 
     var count: Int { open.withLock { $0 } }
 

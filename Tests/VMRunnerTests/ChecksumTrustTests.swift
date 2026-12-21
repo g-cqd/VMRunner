@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 import Testing
 
 @testable import VMRunner
@@ -12,7 +12,7 @@ final class FixtureMirror: Sendable {
     }
 
     private let files: [String: Data]
-    private let log = Mutex<[Request]>([])
+    private let log = Lock<[Request]>([])
 
     init(_ files: [String: String]) { self.files = files.mapValues { Data($0.utf8) } }
 

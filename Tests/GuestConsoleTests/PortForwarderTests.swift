@@ -1,3 +1,4 @@
+import AemiKernel
 import Foundation
 import Synchronization
 import Testing
@@ -9,7 +10,7 @@ import Testing
 struct PortForwarderTests {
     /// Each `open` hands the forwarder one end of a new socket pair and keeps the other, the guest's, for the test.
     final class FakeGuest: Sendable {
-        private let ends = Mutex<[GuestEnd]>([])
+        private let ends = Lock<[GuestEnd]>([])
         let released = Atomic<Int>(0)
         let refuses: Bool
 

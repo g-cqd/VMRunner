@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 import TestKit
 import Testing
 
@@ -274,7 +274,7 @@ struct FlowEventStreamTests {
     /// The bridge reports through the logger it was given, one line per destination and reason, and names no logging framework.
     @Test func aDeniedFlowIsReportedToTheInjectedLogger() throws {
         final class Recorder: UserNetLogger {
-            let lines = Mutex<[String]>([])
+            let lines = Lock<[String]>([])
             func stackStarting(mtu: Int) {}
             func flowFailed(summary: String, held: Int, destination: String) {
                 lines.withLock { $0.append("\(summary)|\(held)|\(destination)") }

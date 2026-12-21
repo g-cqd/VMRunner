@@ -1,11 +1,11 @@
+import AemiKernel
 import Foundation
 import GuestConsole
-import Synchronization
 
 /// Counts the connections being served and refuses one past the limit.
 public final class ConnectionLimiter: Sendable {
     public let limit: Int
-    private let active = Mutex(0)
+    private let active = Lock(0)
 
     public init(limit: Int) { self.limit = limit }
 
@@ -85,7 +85,7 @@ public final class ControlListener: Sendable {
 
 /// A flag one thread sets and another reads.
 final class StopFlag: Sendable {
-    private let value = Mutex(false)
+    private let value = Lock(false)
 
     var isSet: Bool { value.withLock { $0 } }
 

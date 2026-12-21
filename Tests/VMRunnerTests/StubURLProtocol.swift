@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Serves canned responses to a `URLSession` so download tests run without a network or a socket. A test registers a reply
 /// for a URL that no other test uses, then runs the code under test with `StubURLProtocol.configuration()`.
@@ -13,8 +13,8 @@ final class StubURLProtocol: URLProtocol {
         var stalls = false
     }
 
-    private static let replies = Mutex<[String: Reply]>([:])
-    private static let served = Mutex<[String]>([])
+    private static let replies = Lock<[String: Reply]>([:])
+    private static let served = Lock<[String]>([])
 
     /// Answers requests for `url` with `reply`.
     static func serve(_ reply: Reply, at url: URL) {

@@ -1,5 +1,5 @@
+import AemiKernel
 public import Foundation
-import Synchronization
 
 /// Serves a guest's serial console on a private local socket.
 ///
@@ -75,7 +75,7 @@ public final class ConsoleBridge: Sendable {
 
     /// What the loop thread and the callers share.
     fileprivate final class Control: Sendable {
-        let state = Mutex(State())
+        let state = Lock(State())
         let queue: ReadinessQueue
         let finished = FinishLatch()
 
@@ -210,7 +210,7 @@ private final class FinishLatch: Sendable {
         var waiters: [CheckedContinuation<Void, Never>] = []
     }
 
-    private let state = Mutex(State())
+    private let state = Lock(State())
 
     func open() {
         let released = state.withLock { state -> [CheckedContinuation<Void, Never>] in

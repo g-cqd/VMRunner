@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import NetPolicy
-import Synchronization
 import Testing
 
 @testable import NetStack
@@ -45,7 +45,7 @@ final class FlowEventLog: Sendable {
     }
 
     private final class Shared: Sendable {
-        let state = Mutex(State())
+        let state = Lock(State())
     }
 
     private let shared = Shared()

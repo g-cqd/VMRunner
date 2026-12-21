@@ -1,6 +1,6 @@
+import AemiKernel
 import CryptoKit
 import Foundation
-import Synchronization
 import os
 
 /// Resumable single-file download with progress. Partial data survives cancellation and relaunch.
@@ -17,7 +17,7 @@ final class FileDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
         var exceeded = false
     }
 
-    private let state = Mutex(State())
+    private let state = Lock(State())
     private let onProgress: @Sendable (_ written: Int64, _ total: Int64) -> Void
     private let resumeFile: URL
     private let workDirectory: URL

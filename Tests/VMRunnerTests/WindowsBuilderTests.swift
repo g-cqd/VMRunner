@@ -1,6 +1,6 @@
+import AemiKernel
 import Foundation
 import PrivateInterfaces
-import Synchronization
 import Testing
 import Virtualization
 
@@ -8,7 +8,7 @@ import Virtualization
 
 /// Counts how many times a start asked for the performance-monitoring emulation.
 private final class Applications: Sendable {
-    private let calls = Mutex(0)
+    private let calls = Lock(0)
     var count: Int { calls.withLock { $0 } }
     var wasAsked: Bool { calls.withLock { $0 > 0 } }
     func record() { calls.withLock { $0 += 1 } }

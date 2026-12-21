@@ -1,10 +1,10 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Lets the first event through every `interval` seconds; safe to call from the URLSession queue.
 final class Throttle: Sendable {
     private let interval: Duration
-    private let last = Mutex(ContinuousClock.Instant?.none)
+    private let last = Lock(ContinuousClock.Instant?.none)
 
     init(interval: TimeInterval) { self.interval = .seconds(interval) }
 

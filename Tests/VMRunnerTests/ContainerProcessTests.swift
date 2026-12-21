@@ -1,6 +1,6 @@
+import AemiKernel
 import Darwin
 import Foundation
-import Synchronization
 import TestKit
 import Testing
 
@@ -63,7 +63,7 @@ private nonisolated func watchExit(of pid: Int32, into probe: AsyncEventProbe<In
 
 /// A pausable reader stand-in that counts how often it was paused and resumed.
 private final class CountingReader: Pausable {
-    private let counts = Mutex((paused: 0, resumed: 0))
+    private let counts = Lock((paused: 0, resumed: 0))
     var paused: Int { counts.withLock { $0.paused } }
     var resumed: Int { counts.withLock { $0.resumed } }
     func pause() { counts.withLock { $0.paused += 1 } }

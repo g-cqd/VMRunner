@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 import Testing
 import VMHelperCore
 
@@ -198,7 +198,7 @@ struct GuestNetworkTests {
     /// A stand-in for a helper: this process is the "helper", a thread reads the command pipe the way the real one does and
     /// answers in the log.
     private final class Recorded: Sendable {
-        private let lines = Mutex<[String]>([])
+        private let lines = Lock<[String]>([])
         func append(_ line: String) { lines.withLock { $0.append(line) } }
         var all: [String] { lines.withLock { $0 } }
     }

@@ -1,6 +1,6 @@
+import AemiKernel
 import CryptoKit
 import Foundation
-import Synchronization
 import Testing
 
 @testable import DevTools
@@ -26,7 +26,7 @@ struct NetbootFetchTests {
 
     /// Notes collected from the fetch's progress lines.
     final class Said: Sendable {
-        private let lines = Mutex<[String]>([])
+        private let lines = Lock<[String]>([])
         func add(_ line: String) { lines.withLock { $0.append(line) } }
         var all: [String] { lines.withLock { $0 } }
         var text: String { all.joined(separator: "\n") }

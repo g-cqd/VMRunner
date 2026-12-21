@@ -1,3 +1,4 @@
+import AemiKernel
 import Synchronization
 
 /// Commands for the loop thread, posted from anywhere: a mutex-guarded array plus a kernel-queue wakeup.
@@ -5,7 +6,7 @@ import Synchronization
 /// The loop checks ``hasPending`` between guest frames (one atomic load), so a command posted before a frame was sent
 /// is always applied before that frame is read: `updatePolicy` followed by a connection attempt cannot be overtaken.
 final class UserNetInbox: Sendable {
-    private let commands = Mutex<[UserNetCommand]>([])
+    private let commands = Lock<[UserNetCommand]>([])
     private let pendingCount = Atomic<Int>(0)
     private let handle: KQueueHandle
 

@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Where release archives (the analyzers and SwiftLint) come from.
 enum ReleaseLocation: Sendable {
@@ -94,7 +94,7 @@ struct URLArchiveDownloader: ArchiveDownloader {
 /// Watches one transfer: it refuses a redirect away from `https:` and cancels the download as soon as it grows past the limit.
 final class TransferGuard: NSObject, URLSessionDownloadDelegate, Sendable {
     private let maximumBytes: Int
-    private let exceeded = Mutex(false)
+    private let exceeded = Lock(false)
 
     init(maximumBytes: Int) {
         self.maximumBytes = maximumBytes

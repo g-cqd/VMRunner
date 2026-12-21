@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Serves one guest port on a local socket of this Mac: every connection a process of this user makes to the socket is
 /// joined to a new connection into the guest, and bytes are relayed both ways until both sides have closed.
@@ -30,7 +30,7 @@ public final class PortForwarder: Sendable {
     private let open: @Sendable () async -> Channel?
     /// Pipe read end monitored by `acceptLoop`; the write end lives in `state` so `stop()` cannot write after close.
     private let wakeRead: Int32
-    private let state: Mutex<State>
+    private let state: Lock<State>
 
     private struct State {
         var isStopped = false
@@ -62,7 +62,7 @@ public final class PortForwarder: Sendable {
         self.socketPath = socketPath
         self.open = open
         wakeRead = pipeEnds[0]
-        state = Mutex(State(wakeWrite: pipeEnds[1]))
+        state = Lock(State(wakeWrite: pipeEnds[1]))
     }
 
     deinit { stop() }
@@ -232,11 +232,11 @@ public final class PortForwarder: Sendable {
 
 /// Runs `action` once, on the `count`-th ``tick()``.
 private final class Countdown: Sendable {
-    private let remaining: Mutex<Int>
+    private let remaining: Lock<Int>
     private let action: @Sendable () -> Void
 
     init(_ count: Int, action: @escaping @Sendable () -> Void) {
-        remaining = Mutex(count)
+        remaining = Lock(count)
         self.action = action
     }
 

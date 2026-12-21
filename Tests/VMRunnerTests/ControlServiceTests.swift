@@ -1,7 +1,7 @@
+import AemiKernel
 import ControlProtocol
 import Foundation
 import ImageIO
-import Synchronization
 import Testing
 
 @testable import VMRunner
@@ -148,7 +148,7 @@ struct LibraryControlMachinesTests {
         defer { rig.cleanUp() }
         rig.factory.add()
         open(rig)
-        let denying = Mutex(false)
+        let denying = Lock(false)
         let adapter = LibraryControlMachines(
             library: rig.library,
             policy: {
